@@ -128,7 +128,7 @@ test("le Directeur connaît Opsvera et ses applis dès le départ", async () => 
   const ia = new FauxClaude([texte("ok")]);
   await lancer(ia).resultat;
   const sys = ia.requetes[0].system;
-  for (const attendu of ["FlashDevis", "12 €/mois", "Ça Joue+", "2,99 €", "SplitEase", "GoWithMe", "SIRET", "texte brut"]) {
+  for (const attendu of ["FlashDevis", "12 €/mois", "Ça Joue+", "2,99 €", "La House", "L'Héritage", "Secret Santa", "SplitEase", "GoWithMe", "SIRET", "texte brut"]) {
     assert.ok(sys.includes(attendu), `connaissance manquante : ${attendu}`);
   }
 });

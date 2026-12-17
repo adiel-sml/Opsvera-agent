@@ -1,4 +1,5 @@
 // Ce que tous les agents savent d'Opsvera. Uniquement des informations déjà publiques
+// Source pour chaque appli : son code (liste des jeux, prix), pas seulement son README ni le site, qui peuvent être en retard.
 // (site opsvera.fr, pages des applis, conditions de vente) : ce dépôt peut être public.
 // Ce qu'Adiel apprend aux agents en conversation est enregistré dans la base (table connaissances), pas ici.
 
@@ -36,17 +37,25 @@ Pour : artisans et indépendants. Promesse : « le devis prêt avant de quitter 
 # Ça Joue (cajoue.opsvera.fr) : en ligne
 
 Pour : soirées entre amis, couples, et jeu en solo. Jeux de soirée sur un seul téléphone qu'on se passe,
-ou en « mode salon » (chacun sur son téléphone avec un code). Gratuit, sans compte, sans publicité, hors ligne,
+ou en « mode salon » (chacun sur son téléphone, avec un code). Gratuit, sans compte, sans publicité, hors ligne,
 s'installe sur l'écran d'accueil (iPhone, iPad, Android).
-Plus de vingt jeux, dont : Undercover, Loup-garou (l'appli fait le meneur, avec une voix), Action ou Vérité (quatre niveaux
-jusqu'à +18), Je n'ai jamais, Tu préfères, Le plus susceptible de, La Bombe, Time's Up, Faire deviner (mimes, chansons,
-mots interdits), Quiz (2 250 questions en 8 thèmes), Bunker, Le Psy, Trouve ton duo, Contact, 2 vérités 1 mensonge,
-cinq jeux en couple (It's a Match, You Know Me?, Sur 10, Télépathie, Flashback) et trois jeux solo (Mot mystère, Mots mêlés,
-Mini mots croisés). Classement de la soirée, gages au choix, pas de carte répétée.
+Jeux (21) :
+- Rôles secrets : La House (des secrets, une Voix qui sait tout : le jeu qui tient toute la soirée en mode salon,
+  avec cagnottes, buzz, indices, missions, votes et finale), L'Héritage (un testament, des complices cachés),
+  Bunker, Le Psy, Undercover, Loup-garou (l'appli fait le meneur).
+- Tous ensemble : Action ou Vérité (de Chill à +18, cartes surprises), Je n'ai jamais, Tu préfères,
+  Le plus susceptible de, La Bombe, 2 vérités 1 mensonge, Trouve ton duo, Je parie que je peux, Contact.
+- En équipes : Faire deviner (mimes, chansons, mots interdits), Time's Up, Quiz (4 choix et estimations).
+- Solo : Mot mystère, Mots mêlés, Mini mots croisés.
+- En couple, en mode salon : It's a Match, You Know Me?, Sur 10, Télépathie, Flashback.
+- Pendant les fêtes : Secret Santa (tirage au sort, à distance par liens secrets, idées de cadeaux selon le budget).
+Classement de la soirée, gages au choix, pas de carte répétée.
 
 Ça Joue+ : 2,99 €, payés une seule fois, sans abonnement (Stripe : carte, Apple Pay, Google Pay).
-Débloque les niveaux Épicé et +18, les thèmes de soirée (EVJF / EVG, Collègues…), les jeux en couple du mode salon,
-le jeu Missions secrètes et les grilles solo illimitées. Peut s'offrir : le paiement donne un code cadeau.
+Débloque les jeux La House, L'Héritage, Bunker et Le Psy, les niveaux Épicé et +18, les thèmes de soirée
+(EVJF / EVG, Collègues…), tous les contenus des jeux en couple et les grilles solo illimitées.
+Peut s'offrir : le paiement donne un code cadeau.
+Le jeu « Missions secrètes » n'existe plus en tant que jeu : les missions font désormais partie de La House.
 
 # SplitEase (splitease.opsvera.fr) : en ligne
 
