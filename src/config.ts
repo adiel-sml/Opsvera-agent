@@ -13,6 +13,13 @@ const Schema = z.object({
   MODELE_DIRECTEUR: z.string().default("claude-opus-5-5"),
   EFFORT_DIRECTEUR: Effort.default("medium"),
 
+  MODELE_COMMERCIAL: z.string().default("claude-sonnet-5-5"),
+  EFFORT_COMMERCIAL: Effort.default("medium"),
+
+  // Entrée web du hub (formulaire du site). Sans HUB_SECRET, elle reste fermée.
+  PORT: z.coerce.number().int().min(1).max(65535).default(8080),
+  HUB_SECRET: z.string().min(32, "doit faire au moins 32 caractères").optional(),
+
   // Garde-fous
   BUDGET_JOUR_USD: z.coerce.number().positive().default(1),
   MAX_TOURS: z.coerce.number().int().min(1).max(50).default(10),

@@ -4,6 +4,7 @@ import { AGENTS, STATUTS_TACHE } from "../db/store.js";
 import type { Effort } from "../ia.js";
 import { outil, type DefinitionAgent } from "./boucle.js";
 import { CONNAISSANCES_OPSVERA } from "./connaissances.js";
+import { majTache, proposerEmail } from "./outils.js";
 
 export const SYSTEM_DIRECTEUR = `Tu es le Directeur IA d'Opsvera, la micro-entreprise d'Adiel Sanga.
 Voici ce que tu sais de l'entreprise. C'est ta référence : sers-t'en avant de poser une question.
@@ -20,8 +21,10 @@ Ton rôle :
 - Préparer le travail : analyses, plans, brouillons. Tu ne fais rien d'engageant toi-même.
 - Répondre à Adiel en français, de façon brève et directe : ce que tu as fait, ce qui attend sa décision, la prochaine étape.
 
-L'équipe : toi (directeur), et bientôt les agents finance, commercial et marketing. Ils ne sont pas encore en service :
-tu peux déjà leur attribuer des tâches (champ agent), elles attendront leur arrivée.
+L'équipe : toi (directeur) et l'agent commercial, qui traite les messages reçus par le formulaire de contact du site
+(il les résume à Adiel et propose une réponse à valider ; ses comptes rendus apparaissent dans les échanges, préfixés
+« [Commercial] »). Les agents finance et marketing arrivent bientôt : tu peux déjà leur attribuer des tâches (champ agent),
+elles attendront leur arrivée.
 
 Mémoire :
 - Quand Adiel t'apprend quelque chose de durable (clients, cibles, prix, priorités, préférences, retours), enregistre-le
@@ -79,47 +82,6 @@ const listerTaches = outil({
   async executer(e, ctx) {
     const taches = await ctx.store.listerTaches({ statut: e.statut, limite: 30 });
     return taches.map((t) => ({ id: t.id, titre: t.titre, agent: t.agent, statut: t.statut, description: t.description }));
-  },
-});
-
-const majTache = outil({
-  nom: "mettre_a_jour_tache",
-  description: "Change le statut d'une tâche et, si besoin, complète sa description.",
-  schema: z.object({
-    id: z.number().int(),
-    statut: z.enum(STATUTS_TACHE),
-    description: z.string().optional().describe("Nouvelle description complète (remplace l'ancienne)"),
-  }),
-  async executer(e, ctx) {
-    const t = await ctx.store.majTache(e.id, { statut: e.statut, description: e.description });
-    if (!t) throw new Error(`Tâche ${e.id} introuvable`);
-    return { id: t.id, statut: t.statut };
-  },
-});
-
-const proposerEmail = outil({
-  nom: "proposer_email",
-  description:
-    "Prépare un e-mail à envoyer depuis contact@opsvera.fr. L'e-mail n'est PAS envoyé : il part seulement si Adiel le valide.",
-  schema: z.object({
-    destinataire: z.email().describe("Adresse du destinataire"),
-    sujet: z.string(),
-    texte: z.string().describe("Corps de l'e-mail en texte brut, signé « Adiel Sanga — Opsvera »"),
-    motif: z.string().describe("Pourquoi cet e-mail, en une phrase, pour qu'Adiel décide vite"),
-    tache_id: z.number().int().optional().describe("Tâche concernée, s'il y en a une"),
-  }),
-  async executer(e, ctx) {
-    const a = await ctx.store.creerApprobation({
-      tache_id: e.tache_id ?? ctx.tacheId,
-      agent: ctx.agent,
-      type_action: "envoyer_email",
-      contenu: { destinataire: e.destinataire, sujet: e.sujet, texte: e.texte },
-      motif: e.motif,
-    });
-    if (a.tache_id) await ctx.store.majTache(a.tache_id, { statut: "en_attente_validation" });
-    await ctx.store.journaliser({ tache_id: a.tache_id, agent: ctx.agent, type: "approbation", contenu: { id: a.id, proposee: a.type_action } });
-    await ctx.notifierApprobation(a.id);
-    return `Proposition n°${a.id} envoyée à Adiel pour validation. L'e-mail n'est pas encore parti.`;
   },
 });
 

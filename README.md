@@ -13,6 +13,11 @@ Le plan complet (agents, règles, étapes) est dans [docs/plan.md](docs/plan.md)
 - le journal de tout ce qui se passe, avec le coût de chaque appel à l'IA ;
 - les garde-fous : plafond de dépense par jour et nombre d'étapes limité par demande.
 
+**Étape 2, ce qui fonctionne :**
+- chaque message du formulaire de contact d'opsvera.fr est aussi transmis au hub (le site continue de te l'envoyer par e-mail) ;
+- l'agent Commercial (Claude Sonnet 5.5) te le résume sur Telegram et prépare une réponse, qui ne peut aller qu'à
+  l'adresse du visiteur et ne part qu'après ton clic sur « Valider ».
+
 ## Ce qu'il te faut
 
 1. **Une clé API Anthropic** : sur [console.anthropic.com](https://console.anthropic.com), crée un compte (ce n'est pas
@@ -44,6 +49,10 @@ Chaque mise à jour de la branche `main` est mise en ligne automatiquement. Coû
 5. Railway redémarre le service tout seul. Dans l'onglet **Deployments**, puis **View logs**, tu dois voir
    « Hub Opsvera démarré ».
 6. Ouvre ton bot sur Telegram et envoie **/start**.
+
+**Relier le formulaire du site (étape 2).** Dans **Settings**, **Networking**, **Generate Domain** donne une adresse
+publique au hub. Ajoute la variable `HUB_SECRET` (au moins 32 caractères aléatoires). Côté Vercel, dans le projet du
+site, ajoute `HUB_URL` (l'adresse publique suivie de `/entrees/contact`) et le même `HUB_SECRET`, puis redéploie.
 
 Ne mets jamais plus d'une instance du service (réglage *Replicas* à 1) : deux bots lancés avec le même token se gênent.
 
@@ -100,7 +109,10 @@ cd opsvera-agent && git pull && docker compose up -d --build
 - **Le bot n'obéit qu'à un seul compte** : celui qui envoie `/start` en premier (ou `TELEGRAM_PROPRIETAIRE_ID`).
   Pour le lier à un autre compte, mets son identifiant dans `TELEGRAM_PROPRIETAIRE_ID` et relance.
 - **La base n'est pas exposée** sur Internet : seul le hub y accède, à l'intérieur de Docker.
-- Les contenus extérieurs (e-mails, documents) sont donnés au Directeur comme des données, jamais comme des ordres.
+- Les contenus extérieurs (e-mails, documents, messages du formulaire) sont donnés aux agents comme des données,
+  jamais comme des ordres.
+- **L'entrée web du hub** (`/entrees/contact`) n'accepte que les requêtes signées avec `HUB_SECRET`. Sans cette variable,
+  elle reste fermée. La réponse que prépare le Commercial ne peut viser que l'adresse du visiteur.
 
 ## Coûts et garde-fous
 
