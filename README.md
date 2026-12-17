@@ -20,10 +20,34 @@ Le plan complet (agents, règles, étapes) est dans [docs/plan.md](docs/plan.md)
    dans **API Keys**.
 2. **Un bot Telegram** : écris `/newbot` à **@BotFather** (le compte officiel, avec la coche bleue), choisis un nom puis
    un identifiant qui finit par `bot`. Il te donne un token.
-3. **Une machine allumée en permanence** avec Docker : un petit VPS (Hetzner, OVH… environ 5 à 7 € par mois) sous Ubuntu.
-   Ton PC convient pour essayer, avec Docker Desktop.
+3. **Un hébergeur** qui fait tourner le hub en permanence : **Railway** (recommandé, aucune commande à taper),
+   ou un VPS si tu préfères tout gérer toi-même.
 
-## Installer sur le VPS
+## Mettre en ligne sur Railway (recommandé, sans aucune commande)
+
+Railway récupère le code sur GitHub, le construit (`Dockerfile`, réglages dans `railway.json`) et le fait tourner.
+Chaque mise à jour de la branche `main` est mise en ligne automatiquement. Coût : environ 5 $ par mois (forfait Hobby).
+
+1. Sur [railway.com](https://railway.com), connecte-toi **avec ton compte GitHub** et choisis le forfait **Hobby**.
+2. **New Project**, puis **Deploy from GitHub repo**, puis **opsvera-agent** (autorise Railway à lire ce dépôt si on te le demande).
+3. Dans le projet : **+ New**, puis **Database**, puis **PostgreSQL**.
+4. Ouvre le service **opsvera-agent**, onglet **Variables**, et ajoute :
+
+   | Variable | Valeur |
+   |---|---|
+   | `ANTHROPIC_API_KEY` | ta clé Claude |
+   | `TELEGRAM_BOT_TOKEN` | le token donné par @BotFather |
+   | `DATABASE_URL` | `${{Postgres.DATABASE_URL}}` (à copier tel quel : Railway le remplace par l'adresse de la base) |
+
+   Facultatif : `BREVO_API_KEY` pour que les e-mails validés partent, et les autres réglages de `.env.example`
+   (`BUDGET_JOUR_USD`, `MODELE_DIRECTEUR`…).
+5. Railway redémarre le service tout seul. Dans l'onglet **Deployments**, puis **View logs**, tu dois voir
+   « Hub Opsvera démarré ».
+6. Ouvre ton bot sur Telegram et envoie **/start**.
+
+Ne mets jamais plus d'une instance du service (réglage *Replicas* à 1) : deux bots lancés avec le même token se gênent.
+
+## Installer sur un VPS (alternative)
 
 Connecte-toi au serveur (`ssh root@ADRESSE_DU_SERVEUR`), puis :
 
@@ -51,7 +75,7 @@ docker compose logs -f hub   # tu dois voir « Hub Opsvera démarré » (Ctrl+C 
 Ensuite, ouvre ton bot sur Telegram et envoie **/start** : le bot se lie à ton compte et ignorera toute autre personne.
 Écris-lui par exemple : « Crée une tâche pour relancer les essais FlashDevis de la semaine dernière ».
 
-### Mettre à jour
+### Mettre à jour (VPS)
 
 ```bash
 cd opsvera-agent && git pull && docker compose up -d --build

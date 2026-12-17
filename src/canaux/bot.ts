@@ -161,7 +161,11 @@ export async function ecouter(api: ApiTelegram, bot: Bot, signal: AbortSignal, j
       majs = await api.recevoir(offset, 30, signal);
     } catch (e) {
       if (signal.aborted) break;
-      journal.error("Réception Telegram :", e instanceof Error ? e.message : e);
+      const message = e instanceof Error ? e.message : String(e);
+      // Pendant une mise à jour, l'ancienne et la nouvelle version tournent quelques secondes ensemble :
+      // Telegram refuse alors l'une des deux (« Conflict »). Ça se règle tout seul.
+      if (/Conflict/i.test(message)) journal.log("Une autre version du bot est encore active, nouvel essai dans 5 s.");
+      else journal.error("Réception Telegram :", message);
       await new Promise((r) => {
         const t = setTimeout(r, 5000);
         signal.addEventListener("abort", () => { clearTimeout(t); r(undefined); }, { once: true });
