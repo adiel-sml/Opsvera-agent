@@ -10,6 +10,8 @@ export interface ContexteOutil {
   tacheId: number | null;
   /** Prévient Adiel qu'une action attend sa décision (bot Telegram). */
   notifierApprobation: (approbationId: number) => Promise<void>;
+  /** Si présent, proposer_email n'accepte que ces adresses (par exemple : le visiteur qui a écrit). */
+  destinatairesAutorises?: string[];
 }
 
 export interface Outil<S extends z.ZodObject = z.ZodObject> {
@@ -64,12 +66,15 @@ export async function executerAgent(p: {
   tacheId?: number | null;
   limites: Limites;
   notifierApprobation: (id: number) => Promise<void>;
+  destinatairesAutorises?: string[];
 }): Promise<Resultat> {
   const { ia, store, agent, limites } = p;
   const tacheId = p.tacheId ?? null;
   const outilsIa = agent.outils.map(versOutilIa);
   const parNom = new Map(agent.outils.map((o) => [o.nom, o]));
-  const ctx: ContexteOutil = { store, agent: agent.nom, tacheId, notifierApprobation: p.notifierApprobation };
+  const ctx: ContexteOutil = {
+    store, agent: agent.nom, tacheId, notifierApprobation: p.notifierApprobation, destinatairesAutorises: p.destinatairesAutorises,
+  };
   const messages: MessageParam[] = [{ role: "user", content: p.entree }];
   let cout = 0;
 

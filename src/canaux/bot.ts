@@ -50,6 +50,12 @@ export class Bot {
     return this.d.proprietaireFixe ?? (await this.d.store.getParametre<number>(CLE_PROPRIETAIRE));
   }
 
+  /** Envoie un message à Adiel (si le bot est déjà lié à son compte). */
+  async prevenir(texte: string): Promise<void> {
+    const proprio = await this.proprietaire();
+    if (proprio) await this.d.api.envoyer(proprio, texte);
+  }
+
   async notifierApprobation(id: number): Promise<void> {
     const proprio = await this.proprietaire();
     const a = await this.d.store.getApprobation(id);
