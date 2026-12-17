@@ -1,0 +1,118 @@
+# Opsvera · équipe d'agents IA
+
+L'équipe d'agents IA d'Opsvera. Tu écris au **Directeur IA** sur Telegram : il organise le travail en tâches et prépare
+les actions. Tout ce qui engage l'entreprise (un e-mail à envoyer, par exemple) t'est présenté avec deux boutons,
+**Valider** et **Refuser**, et ne se fait qu'après ton accord.
+
+Le plan complet (agents, règles, étapes) est dans [docs/plan.md](docs/plan.md).
+
+**Étape 1, ce qui fonctionne :**
+- le bot Telegram, qui n'obéit qu'à toi ;
+- le Directeur (Claude Opus 5.5), qui crée, liste et met à jour des tâches et prépare des e-mails ;
+- la file de validation : un e-mail ne part par Brevo qu'après ton clic sur « Valider », et jamais deux fois ;
+- le journal de tout ce qui se passe, avec le coût de chaque appel à l'IA ;
+- les garde-fous : plafond de dépense par jour et nombre d'étapes limité par demande.
+
+## Ce qu'il te faut
+
+1. **Une clé API Anthropic** : sur [console.anthropic.com](https://console.anthropic.com), crée un compte (ce n'est pas
+   l'abonnement Claude.ai), ajoute du crédit dans **Billing**, fixe une limite mensuelle dans **Limits**, puis crée une clé
+   dans **API Keys**.
+2. **Un bot Telegram** : écris `/newbot` à **@BotFather** (le compte officiel, avec la coche bleue), choisis un nom puis
+   un identifiant qui finit par `bot`. Il te donne un token.
+3. **Une machine allumée en permanence** avec Docker : un petit VPS (Hetzner, OVH… environ 5 à 7 € par mois) sous Ubuntu.
+   Ton PC convient pour essayer, avec Docker Desktop.
+
+## Installer sur le VPS
+
+Connecte-toi au serveur (`ssh root@ADRESSE_DU_SERVEUR`), puis :
+
+```bash
+# 1. Installer Docker (une seule fois)
+curl -fsSL https://get.docker.com | sh
+
+# 2. Récupérer le code (dépôt privé : GitHub te demande ton identifiant
+#    et un jeton d'accès, à créer dans GitHub > Settings > Developer settings > Personal access tokens,
+#    avec l'accès en lecture au seul dépôt opsvera-agent)
+git clone https://github.com/adiel-sml/opsvera-agent.git
+cd opsvera-agent
+
+# 3. Créer le fichier de configuration et le remplir
+cp .env.example .env
+openssl rand -hex 24     # copie le résultat dans POSTGRES_PASSWORD
+nano .env                # colle ANTHROPIC_API_KEY, TELEGRAM_BOT_TOKEN, POSTGRES_PASSWORD (Ctrl+O, Entrée, Ctrl+X)
+chmod 600 .env
+
+# 4. Lancer
+docker compose up -d --build
+docker compose logs -f hub   # tu dois voir « Hub Opsvera démarré » (Ctrl+C pour quitter l'affichage)
+```
+
+Ensuite, ouvre ton bot sur Telegram et envoie **/start** : le bot se lie à ton compte et ignorera toute autre personne.
+Écris-lui par exemple : « Crée une tâche pour relancer les essais FlashDevis de la semaine dernière ».
+
+### Mettre à jour
+
+```bash
+cd opsvera-agent && git pull && docker compose up -d --build
+```
+
+### Commandes du bot
+
+| Commande | Effet |
+|---|---|
+| (texte libre) | Demande transmise au Directeur |
+| `/taches` | Tâches en cours |
+| `/attente` | Actions qui attendent ta validation (renvoyées avec leurs boutons) |
+| `/cout` | Dépense IA du jour |
+| `/aide` | Rappel des commandes |
+
+## Sécurité
+
+- **Les clés ne vont que dans `.env`**, sur le serveur. Ce fichier n'est jamais versionné. Ne colle jamais une clé dans une
+  conversation, un ticket ou un e-mail.
+- **L'IA n'exécute rien d'engageant.** Elle crée une proposition ; c'est du code ordinaire (`src/executeur.ts`) qui
+  l'exécute, uniquement après ton clic, et une seule fois.
+- **Le bot n'obéit qu'à un seul compte** : celui qui envoie `/start` en premier (ou `TELEGRAM_PROPRIETAIRE_ID`).
+  Pour le lier à un autre compte, mets son identifiant dans `TELEGRAM_PROPRIETAIRE_ID` et relance.
+- **La base n'est pas exposée** sur Internet : seul le hub y accède, à l'intérieur de Docker.
+- Les contenus extérieurs (e-mails, documents) sont donnés au Directeur comme des données, jamais comme des ordres.
+
+## Coûts et garde-fous
+
+- Chaque appel à Claude est noté dans la table `journal` avec son coût en dollars.
+- Au-delà de `BUDGET_JOUR_USD` (1 $ par défaut), le Directeur s'arrête jusqu'au lendemain (minuit, heure de Paris).
+- Une demande s'arrête après `MAX_TOURS` étapes (10 par défaut).
+- Garde aussi une limite mensuelle dans la console Anthropic : c'est le filet de sécurité ultime.
+- Si un filtre de sécurité de Claude refuse une demande, l'API la rejoue d'elle-même sur un modèle de repli
+  (paramètre `fallbacks` dans `src/ia.ts`). Pour désactiver ce comportement, retire les lignes `betas` et `fallbacks`.
+
+Pour consulter le journal :
+
+```bash
+docker compose exec db psql -U hub -d hub -c "SELECT cree_le, agent, type, cout_usd FROM journal ORDER BY id DESC LIMIT 20;"
+```
+
+## Développement
+
+```bash
+npm install
+npm test              # tests sans clé ni réseau (Claude et Telegram sont simulés)
+npm run typecheck
+TEST_DATABASE_URL=postgres://… npm test   # teste aussi la base PostgreSQL (base jetable : elle est vidée)
+```
+
+Organisation du code :
+
+```
+src/index.ts            démarrage
+src/config.ts           lecture de .env
+src/hub.ts              ce qui se passe quand tu envoies une demande
+src/ia.ts               appels à Claude et calcul des coûts
+src/agents/boucle.ts    boucle d'un agent (outils, journal, budget, limite d'étapes)
+src/agents/directeur.ts instructions et outils du Directeur
+src/executeur.ts        exécution des actions validées (e-mail par Brevo)
+src/canaux/bot.ts       bot Telegram : commandes, boutons Valider / Refuser
+src/canaux/telegram.ts  accès à l'API Telegram
+src/db/                 schéma et accès à la base
+```

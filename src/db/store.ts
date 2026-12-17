@@ -1,0 +1,332 @@
+// Accès aux données. Deux implémentations du même contrat : PostgreSQL (production) et mémoire (tests).
+import pg from "pg";
+import { SCHEMA } from "./schema.js";
+
+export const AGENTS = ["directeur", "finance", "commercial", "marketing"] as const;
+export type NomAgent = (typeof AGENTS)[number];
+
+export const STATUTS_TACHE = ["a_faire", "en_cours", "en_attente_validation", "terminee", "en_echec", "annulee"] as const;
+export type StatutTache = (typeof STATUTS_TACHE)[number];
+
+export type StatutApprobation = "en_attente" | "validee" | "refusee" | "executee" | "echec";
+export type TypeJournal = "demande" | "appel_ia" | "outil" | "approbation" | "execution" | "erreur" | "info";
+
+export interface Tache {
+  id: number;
+  titre: string;
+  description: string;
+  agent: NomAgent;
+  statut: StatutTache;
+  source: string;
+  cree_le: Date;
+  maj_le: Date;
+}
+
+export interface Approbation {
+  id: number;
+  tache_id: number | null;
+  agent: NomAgent;
+  type_action: string;
+  contenu: Record<string, unknown>;
+  motif: string;
+  statut: StatutApprobation;
+  resultat: unknown;
+  cree_le: Date;
+  decide_le: Date | null;
+}
+
+export interface EntreeJournal {
+  tache_id?: number | null;
+  agent: string;
+  type: TypeJournal;
+  contenu?: unknown;
+  cout_usd?: number;
+}
+
+export interface Echange {
+  role: "adiel" | "directeur";
+  texte: string;
+  cree_le: Date;
+}
+
+export interface Store {
+  initialiser(): Promise<void>;
+  fermer(): Promise<void>;
+
+  creerTache(t: { titre: string; description?: string; agent?: NomAgent; source?: string }): Promise<Tache>;
+  majTache(id: number, maj: { statut?: StatutTache; description?: string }): Promise<Tache | null>;
+  listerTaches(filtre?: { statut?: StatutTache; limite?: number }): Promise<Tache[]>;
+
+  journaliser(e: EntreeJournal): Promise<void>;
+  /** Somme des coûts IA depuis minuit, heure de Paris. */
+  coutDuJour(): Promise<number>;
+
+  creerApprobation(a: {
+    tache_id?: number | null;
+    agent: NomAgent;
+    type_action: string;
+    contenu: Record<string, unknown>;
+    motif?: string;
+  }): Promise<Approbation>;
+  getApprobation(id: number): Promise<Approbation | null>;
+  listerApprobations(statut: StatutApprobation): Promise<Approbation[]>;
+  /** Passe une approbation de « en_attente » à « validee » ou « refusee ». Renvoie null si elle n'était plus en attente. */
+  decider(id: number, decision: "validee" | "refusee"): Promise<Approbation | null>;
+  /** Passe une approbation de « validee » à « executee » ou « echec ». Renvoie null si elle n'était pas validée. */
+  terminerExecution(id: number, statut: "executee" | "echec", resultat: unknown): Promise<Approbation | null>;
+
+  ajouterEchange(role: Echange["role"], texte: string): Promise<void>;
+  derniersEchanges(n: number): Promise<Echange[]>;
+
+  getParametre<T>(cle: string): Promise<T | null>;
+  setParametre(cle: string, valeur: unknown): Promise<void>;
+}
+
+/** Date du jour à Paris, au format AAAA-MM-JJ. */
+export function jourParis(d: Date): string {
+  return new Intl.DateTimeFormat("fr-CA", { timeZone: "Europe/Paris" }).format(d);
+}
+
+// ---------------------------------------------------------------- PostgreSQL
+
+export class PgStore implements Store {
+  private pool: pg.Pool;
+
+  constructor(url: string) {
+    this.pool = new pg.Pool({ connectionString: url, max: 5 });
+  }
+
+  async initialiser() {
+    await this.pool.query(SCHEMA);
+  }
+
+  async fermer() {
+    await this.pool.end();
+  }
+
+  private async un<T>(sql: string, params: unknown[] = []): Promise<T | null> {
+    const r = await this.pool.query(sql, params);
+    return (r.rows[0] as T) ?? null;
+  }
+
+  private async tous<T>(sql: string, params: unknown[] = []): Promise<T[]> {
+    return (await this.pool.query(sql, params)).rows as T[];
+  }
+
+  async creerTache(t: { titre: string; description?: string; agent?: NomAgent; source?: string }) {
+    return (await this.un<Tache>(
+      `INSERT INTO taches (titre, description, agent, source) VALUES ($1, $2, $3, $4) RETURNING *`,
+      [t.titre, t.description ?? "", t.agent ?? "directeur", t.source ?? "directeur"],
+    ))!;
+  }
+
+  async majTache(id: number, maj: { statut?: StatutTache; description?: string }) {
+    return this.un<Tache>(
+      `UPDATE taches SET statut = COALESCE($2, statut), description = COALESCE($3, description), maj_le = now()
+       WHERE id = $1 RETURNING *`,
+      [id, maj.statut ?? null, maj.description ?? null],
+    );
+  }
+
+  async listerTaches(filtre: { statut?: StatutTache; limite?: number } = {}) {
+    return this.tous<Tache>(
+      `SELECT * FROM taches WHERE ($1::text IS NULL OR statut = $1) ORDER BY id DESC LIMIT $2`,
+      [filtre.statut ?? null, filtre.limite ?? 50],
+    );
+  }
+
+  async journaliser(e: EntreeJournal) {
+    await this.pool.query(
+      `INSERT INTO journal (tache_id, agent, type, contenu, cout_usd) VALUES ($1, $2, $3, $4, $5)`,
+      [e.tache_id ?? null, e.agent, e.type, JSON.stringify(e.contenu ?? {}), e.cout_usd ?? 0],
+    );
+  }
+
+  async coutDuJour() {
+    const r = await this.un<{ total: string }>(
+      `SELECT COALESCE(SUM(cout_usd), 0) AS total FROM journal
+       WHERE cree_le >= (date_trunc('day', now() AT TIME ZONE 'Europe/Paris') AT TIME ZONE 'Europe/Paris')`,
+    );
+    return Number(r?.total ?? 0);
+  }
+
+  async creerApprobation(a: {
+    tache_id?: number | null;
+    agent: NomAgent;
+    type_action: string;
+    contenu: Record<string, unknown>;
+    motif?: string;
+  }) {
+    return (await this.un<Approbation>(
+      `INSERT INTO approbations (tache_id, agent, type_action, contenu, motif) VALUES ($1, $2, $3, $4, $5) RETURNING *`,
+      [a.tache_id ?? null, a.agent, a.type_action, JSON.stringify(a.contenu), a.motif ?? ""],
+    ))!;
+  }
+
+  async getApprobation(id: number) {
+    return this.un<Approbation>(`SELECT * FROM approbations WHERE id = $1`, [id]);
+  }
+
+  async listerApprobations(statut: StatutApprobation) {
+    return this.tous<Approbation>(`SELECT * FROM approbations WHERE statut = $1 ORDER BY id`, [statut]);
+  }
+
+  async decider(id: number, decision: "validee" | "refusee") {
+    return this.un<Approbation>(
+      `UPDATE approbations SET statut = $2, decide_le = now() WHERE id = $1 AND statut = 'en_attente' RETURNING *`,
+      [id, decision],
+    );
+  }
+
+  async terminerExecution(id: number, statut: "executee" | "echec", resultat: unknown) {
+    return this.un<Approbation>(
+      `UPDATE approbations SET statut = $2, resultat = $3 WHERE id = $1 AND statut = 'validee' RETURNING *`,
+      [id, statut, JSON.stringify(resultat ?? null)],
+    );
+  }
+
+  async ajouterEchange(role: Echange["role"], texte: string) {
+    await this.pool.query(`INSERT INTO echanges (role, texte) VALUES ($1, $2)`, [role, texte]);
+  }
+
+  async derniersEchanges(n: number) {
+    const lignes = await this.tous<Echange>(
+      `SELECT role, texte, cree_le FROM echanges ORDER BY id DESC LIMIT $1`,
+      [n],
+    );
+    return lignes.reverse();
+  }
+
+  async getParametre<T>(cle: string) {
+    const r = await this.un<{ valeur: T }>(`SELECT valeur FROM parametres WHERE cle = $1`, [cle]);
+    return r ? r.valeur : null;
+  }
+
+  async setParametre(cle: string, valeur: unknown) {
+    await this.pool.query(
+      `INSERT INTO parametres (cle, valeur) VALUES ($1, $2) ON CONFLICT (cle) DO UPDATE SET valeur = EXCLUDED.valeur`,
+      [cle, JSON.stringify(valeur)],
+    );
+  }
+}
+
+// ---------------------------------------------------------------- Mémoire (tests)
+
+export class MemoireStore implements Store {
+  taches: Tache[] = [];
+  journal: (EntreeJournal & { cree_le: Date })[] = [];
+  approbations: Approbation[] = [];
+  echanges: Echange[] = [];
+  parametres = new Map<string, unknown>();
+
+  async initialiser() {}
+  async fermer() {}
+
+  async creerTache(t: { titre: string; description?: string; agent?: NomAgent; source?: string }) {
+    const maintenant = new Date();
+    const tache: Tache = {
+      id: this.taches.length + 1,
+      titre: t.titre,
+      description: t.description ?? "",
+      agent: t.agent ?? "directeur",
+      statut: "a_faire",
+      source: t.source ?? "directeur",
+      cree_le: maintenant,
+      maj_le: maintenant,
+    };
+    this.taches.push(tache);
+    return { ...tache };
+  }
+
+  async majTache(id: number, maj: { statut?: StatutTache; description?: string }) {
+    const t = this.taches.find((x) => x.id === id);
+    if (!t) return null;
+    if (maj.statut) t.statut = maj.statut;
+    if (maj.description !== undefined) t.description = maj.description;
+    t.maj_le = new Date();
+    return { ...t };
+  }
+
+  async listerTaches(filtre: { statut?: StatutTache; limite?: number } = {}) {
+    return this.taches
+      .filter((t) => !filtre.statut || t.statut === filtre.statut)
+      .sort((a, b) => b.id - a.id)
+      .slice(0, filtre.limite ?? 50)
+      .map((t) => ({ ...t }));
+  }
+
+  async journaliser(e: EntreeJournal) {
+    this.journal.push({ ...e, cree_le: new Date() });
+  }
+
+  async coutDuJour() {
+    const aujourdhui = jourParis(new Date());
+    return this.journal
+      .filter((e) => jourParis(e.cree_le) === aujourdhui)
+      .reduce((s, e) => s + (e.cout_usd ?? 0), 0);
+  }
+
+  async creerApprobation(a: {
+    tache_id?: number | null;
+    agent: NomAgent;
+    type_action: string;
+    contenu: Record<string, unknown>;
+    motif?: string;
+  }) {
+    const ap: Approbation = {
+      id: this.approbations.length + 1,
+      tache_id: a.tache_id ?? null,
+      agent: a.agent,
+      type_action: a.type_action,
+      contenu: structuredClone(a.contenu),
+      motif: a.motif ?? "",
+      statut: "en_attente",
+      resultat: null,
+      cree_le: new Date(),
+      decide_le: null,
+    };
+    this.approbations.push(ap);
+    return structuredClone(ap);
+  }
+
+  async getApprobation(id: number) {
+    const a = this.approbations.find((x) => x.id === id);
+    return a ? structuredClone(a) : null;
+  }
+
+  async listerApprobations(statut: StatutApprobation) {
+    return this.approbations.filter((a) => a.statut === statut).map((a) => structuredClone(a));
+  }
+
+  async decider(id: number, decision: "validee" | "refusee") {
+    const a = this.approbations.find((x) => x.id === id);
+    if (!a || a.statut !== "en_attente") return null;
+    a.statut = decision;
+    a.decide_le = new Date();
+    return structuredClone(a);
+  }
+
+  async terminerExecution(id: number, statut: "executee" | "echec", resultat: unknown) {
+    const a = this.approbations.find((x) => x.id === id);
+    if (!a || a.statut !== "validee") return null;
+    a.statut = statut;
+    a.resultat = resultat ?? null;
+    return structuredClone(a);
+  }
+
+  async ajouterEchange(role: Echange["role"], texte: string) {
+    this.echanges.push({ role, texte, cree_le: new Date() });
+  }
+
+  async derniersEchanges(n: number) {
+    return this.echanges.slice(-n).map((e) => ({ ...e }));
+  }
+
+  async getParametre<T>(cle: string) {
+    return this.parametres.has(cle) ? (structuredClone(this.parametres.get(cle)) as T) : null;
+  }
+
+  async setParametre(cle: string, valeur: unknown) {
+    this.parametres.set(cle, structuredClone(valeur));
+  }
+}

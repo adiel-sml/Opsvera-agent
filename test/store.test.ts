@@ -1,0 +1,75 @@
+// Même contrat pour les deux bases. PostgreSQL n'est testé que si TEST_DATABASE_URL est fournie
+// (base jetable : ses tables sont vidées).
+import assert from "node:assert/strict";
+import { after, describe, test } from "node:test";
+import pg from "pg";
+import { MemoireStore, PgStore, type Store } from "../src/db/store.js";
+
+function contrat(nom: string, fabrique: () => Promise<Store>) {
+  describe(nom, () => {
+    test("tâches : création, mise à jour, filtre", async () => {
+      const s = await fabrique();
+      const t = await s.creerTache({ titre: "A", agent: "finance" });
+      await s.creerTache({ titre: "B" });
+      assert.equal(t.statut, "a_faire");
+      const maj = await s.majTache(t.id, { statut: "en_cours" });
+      assert.equal(maj!.statut, "en_cours");
+      assert.equal(maj!.titre, "A");
+      assert.equal(await s.majTache(9999, { statut: "terminee" }), null);
+      const enCours = await s.listerTaches({ statut: "en_cours" });
+      assert.deepEqual(enCours.map((x) => x.titre), ["A"]);
+      assert.deepEqual((await s.listerTaches()).map((x) => x.titre), ["B", "A"]);
+    });
+
+    test("approbations : une décision, puis une exécution, jamais deux", async () => {
+      const s = await fabrique();
+      const a = await s.creerApprobation({ agent: "directeur", type_action: "envoyer_email", contenu: { a: 1 } });
+      assert.equal(a.statut, "en_attente");
+      assert.deepEqual(a.contenu, { a: 1 });
+      assert.equal(await s.terminerExecution(a.id, "executee", {}), null, "pas d'exécution sans validation");
+      assert.equal((await s.decider(a.id, "validee"))!.statut, "validee");
+      assert.equal(await s.decider(a.id, "refusee"), null);
+      assert.deepEqual((await s.terminerExecution(a.id, "executee", { ok: true }))!.resultat, { ok: true });
+      assert.equal(await s.terminerExecution(a.id, "executee", {}), null);
+      assert.equal((await s.listerApprobations("executee")).length, 1);
+    });
+
+    test("journal et coût du jour", async () => {
+      const s = await fabrique();
+      await s.journaliser({ agent: "directeur", type: "appel_ia", cout_usd: 0.25, contenu: { x: 1 } });
+      await s.journaliser({ agent: "directeur", type: "appel_ia", cout_usd: 0.125 });
+      assert.ok(Math.abs((await s.coutDuJour()) - 0.375) < 1e-9);
+    });
+
+    test("échanges et paramètres", async () => {
+      const s = await fabrique();
+      for (const t of ["1", "2", "3"]) await s.ajouterEchange("adiel", t);
+      assert.deepEqual((await s.derniersEchanges(2)).map((e) => e.texte), ["2", "3"]);
+      assert.equal(await s.getParametre("p"), null);
+      await s.setParametre("p", 42);
+      await s.setParametre("p", 43);
+      assert.equal(await s.getParametre<number>("p"), 43);
+    });
+  });
+}
+
+contrat("MemoireStore", async () => new MemoireStore());
+
+const url = process.env.TEST_DATABASE_URL;
+if (url) {
+  const ouverts: PgStore[] = [];
+  contrat("PgStore", async () => {
+    const s = new PgStore(url);
+    await s.initialiser();
+    await s.initialiser(); // le schéma peut être rejoué
+    const c = new pg.Client(url);
+    await c.connect();
+    await c.query("TRUNCATE taches, journal, approbations, echanges, parametres RESTART IDENTITY CASCADE");
+    await c.end();
+    ouverts.push(s);
+    return s;
+  });
+  after(async () => { await Promise.all(ouverts.map((s) => s.fermer())); });
+} else {
+  test("PgStore", { skip: "TEST_DATABASE_URL non définie" }, () => {});
+}

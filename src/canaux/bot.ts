@@ -1,0 +1,180 @@
+// Le bot Telegram d'Adiel : transmet ses demandes au Directeur et lui présente les actions à valider.
+// N'obéit qu'à un seul compte Telegram : celui qui envoie /start en premier (ou celui fixé dans .env).
+import type { Approbation, Store } from "../db/store.js";
+import { executerApprobation, type Actions } from "../executeur.js";
+import type { ApiTelegram, MiseAJour } from "./telegram.js";
+
+const CLE_PROPRIETAIRE = "telegram_proprietaire";
+
+const AIDE = `Écris-moi simplement ce que tu veux : je transmets au Directeur IA.
+
+Commandes :
+/taches : les tâches en cours
+/attente : les actions qui attendent ta validation
+/cout : la dépense IA du jour
+/aide : ce message`;
+
+export interface DependancesBot {
+  api: ApiTelegram;
+  store: Store;
+  actions: Actions;
+  /** Transmet une demande au Directeur et renvoie sa réponse. */
+  gererDemande: (texte: string) => Promise<string>;
+  proprietaireFixe?: number;
+  budgetJourUsd: number;
+}
+
+export function formaterApprobation(a: Approbation): string {
+  const c = a.contenu as Record<string, string>;
+  const entete = `Validation n°${a.id} · proposée par ${a.agent}\nMotif : ${a.motif || "(non précisé)"}`;
+  if (a.type_action === "envoyer_email") {
+    return `${entete}\n\nE-mail à envoyer\nÀ : ${c.destinataire}\nSujet : ${c.sujet}\n\n${c.texte}`;
+  }
+  return `${entete}\n\nAction : ${a.type_action}\n${JSON.stringify(a.contenu, null, 2)}`;
+}
+
+export class Bot {
+  constructor(private d: DependancesBot) {}
+
+  async proprietaire(): Promise<number | null> {
+    return this.d.proprietaireFixe ?? (await this.d.store.getParametre<number>(CLE_PROPRIETAIRE));
+  }
+
+  async notifierApprobation(id: number): Promise<void> {
+    const proprio = await this.proprietaire();
+    const a = await this.d.store.getApprobation(id);
+    if (!proprio || !a) return;
+    await this.d.api.envoyer(proprio, formaterApprobation(a), [
+      { texte: "✅ Valider", donnee: `v:${a.id}` },
+      { texte: "❌ Refuser", donnee: `r:${a.id}` },
+    ]);
+  }
+
+  async traiter(maj: MiseAJour): Promise<void> {
+    if (maj.callback_query) return this.traiterBouton(maj.callback_query);
+    const m = maj.message;
+    if (!m?.text || !m.from || m.chat.type !== "private") return;
+
+    let proprio = await this.proprietaire();
+    const texte = m.text.trim();
+
+    if (texte.startsWith("/start") && proprio === null) {
+      await this.d.store.setParametre(CLE_PROPRIETAIRE, m.from.id);
+      await this.d.store.journaliser({ agent: "bot", type: "info", contenu: { proprietaire_enregistree: m.from.id } });
+      proprio = m.from.id;
+      const salut = m.from.first_name ? `Bonjour ${m.from.first_name} !` : "Bonjour !";
+      await this.d.api.envoyer(m.chat.id, `${salut} Ce bot est maintenant lié à ton compte : il n'obéira qu'à toi.\n\n${AIDE}`);
+      return;
+    }
+
+    if (m.from.id !== proprio) {
+      // Inconnu : on ne répond rien, on note seulement la tentative.
+      await this.d.store.journaliser({ agent: "bot", type: "info", contenu: { refuse: m.from.id } });
+      return;
+    }
+
+    if (texte.startsWith("/start") || texte.startsWith("/aide") || texte.startsWith("/help")) {
+      await this.d.api.envoyer(m.chat.id, AIDE);
+      return;
+    }
+    if (texte.startsWith("/taches")) {
+      await this.d.api.envoyer(m.chat.id, await this.resumeTaches());
+      return;
+    }
+    if (texte.startsWith("/attente")) {
+      const enAttente = await this.d.store.listerApprobations("en_attente");
+      if (enAttente.length === 0) await this.d.api.envoyer(m.chat.id, "Rien n'attend ta validation.");
+      for (const a of enAttente) await this.notifierApprobation(a.id);
+      return;
+    }
+    if (texte.startsWith("/cout")) {
+      const c = await this.d.store.coutDuJour();
+      await this.d.api.envoyer(m.chat.id, `Dépense IA aujourd'hui : ${c.toFixed(3)} $ (plafond : ${this.d.budgetJourUsd} $).`);
+      return;
+    }
+
+    await this.d.api.ecrit(m.chat.id);
+    await this.d.store.ajouterEchange("adiel", texte);
+    let reponse: string;
+    try {
+      reponse = await this.d.gererDemande(texte);
+    } catch (e) {
+      const message = e instanceof Error ? e.message : String(e);
+      await this.d.store.journaliser({ agent: "directeur", type: "erreur", contenu: { erreur: message } });
+      reponse = `Le Directeur a rencontré une erreur, la demande est en pause : ${message}`;
+    }
+    await this.d.store.ajouterEchange("directeur", reponse);
+    await this.d.api.envoyer(m.chat.id, reponse);
+  }
+
+  private async resumeTaches(): Promise<string> {
+    const taches = (await this.d.store.listerTaches({ limite: 50 })).filter(
+      (t) => t.statut !== "terminee" && t.statut !== "annulee",
+    );
+    if (taches.length === 0) return "Aucune tâche en cours.";
+    return "Tâches en cours :\n" + taches.map((t) => `#${t.id} [${t.statut}] ${t.titre} (${t.agent})`).join("\n");
+  }
+
+  private async traiterBouton(q: NonNullable<MiseAJour["callback_query"]>): Promise<void> {
+    const proprio = await this.proprietaire();
+    if (q.from.id !== proprio) {
+      await this.d.api.repondreBouton(q.id, "Non autorisé");
+      return;
+    }
+    const m = /^([vr]):(\d+)$/.exec(q.data ?? "");
+    if (!m) {
+      await this.d.api.repondreBouton(q.id);
+      return;
+    }
+    const id = Number(m[2]);
+    const decision = m[1] === "v" ? "validee" : "refusee";
+    const a = await this.d.store.decider(id, decision);
+    await this.d.store.journaliser({ agent: "adiel", type: "approbation", contenu: { id, decision, pris_en_compte: !!a } });
+    if (!a) {
+      await this.d.api.repondreBouton(q.id, "Déjà traitée");
+      return;
+    }
+    await this.d.api.repondreBouton(q.id, decision === "validee" ? "Validé, j'exécute…" : "Refusé");
+
+    let bilan: string;
+    if (decision === "refusee") {
+      if (a.tache_id) await this.d.store.majTache(a.tache_id, { statut: "a_faire" });
+      bilan = "❌ Refusé : rien n'a été fait.";
+    } else {
+      const fin = await executerApprobation(this.d.store, this.d.actions, id);
+      bilan = fin.statut === "executee"
+        ? "✅ Validé et exécuté."
+        : `⚠️ Validé, mais l'exécution a échoué : ${(fin.resultat as { erreur?: string } | null)?.erreur ?? "erreur inconnue"}`;
+    }
+    if (q.message) {
+      await this.d.api.modifier(q.message.chat.id, q.message.message_id, `${formaterApprobation(a)}\n\n${bilan}`).catch(() => {});
+    }
+  }
+}
+
+/** Boucle de réception des messages. S'arrête quand `signal` est déclenché. */
+export async function ecouter(api: ApiTelegram, bot: Bot, signal: AbortSignal, journal = console): Promise<void> {
+  let offset = 0;
+  while (!signal.aborted) {
+    let majs: MiseAJour[];
+    try {
+      majs = await api.recevoir(offset, 30, signal);
+    } catch (e) {
+      if (signal.aborted) break;
+      journal.error("Réception Telegram :", e instanceof Error ? e.message : e);
+      await new Promise((r) => {
+        const t = setTimeout(r, 5000);
+        signal.addEventListener("abort", () => { clearTimeout(t); r(undefined); }, { once: true });
+      });
+      continue;
+    }
+    for (const maj of majs) {
+      offset = maj.update_id + 1;
+      try {
+        await bot.traiter(maj);
+      } catch (e) {
+        journal.error("Traitement d'un message :", e instanceof Error ? e.message : e);
+      }
+    }
+  }
+}

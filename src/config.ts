@@ -1,0 +1,39 @@
+// Configuration lue dans les variables d'environnement (fichier .env sur le serveur).
+import { z } from "zod";
+
+const Effort = z.enum(["low", "medium", "high", "xhigh", "max"]);
+
+const Schema = z.object({
+  DATABASE_URL: z.string(),
+  ANTHROPIC_API_KEY: z.string(),
+  TELEGRAM_BOT_TOKEN: z.string(),
+  // Facultatif : sinon, le bot se lie au compte Telegram qui lui envoie /start en premier.
+  TELEGRAM_PROPRIETAIRE_ID: z.coerce.number().int().optional(),
+
+  MODELE_DIRECTEUR: z.string().default("claude-opus-5-5"),
+  EFFORT_DIRECTEUR: Effort.default("medium"),
+
+  // Garde-fous
+  BUDGET_JOUR_USD: z.coerce.number().positive().default(1),
+  MAX_TOURS: z.coerce.number().int().min(1).max(50).default(10),
+
+  // Envoi des e-mails validés (étape 2) : facultatif à l'étape 1.
+  BREVO_API_KEY: z.string().optional(),
+  EMAIL_EXPEDITEUR: z.string().email().default("contact@opsvera.fr"),
+  EMAIL_EXPEDITEUR_NOM: z.string().default("Adiel · Opsvera"),
+});
+
+export type Config = z.infer<typeof Schema>;
+
+export function lireConfig(env: NodeJS.ProcessEnv = process.env): Config {
+  // Une variable vide dans .env (« BREVO_API_KEY= ») compte comme absente.
+  const nettoye = Object.fromEntries(Object.entries(env).filter(([, v]) => v !== undefined && v !== ""));
+  const r = Schema.safeParse(nettoye);
+  if (!r.success) {
+    const details = r.error.issues
+      .map((i) => `- ${i.path.join(".")} : ${i.code === "invalid_type" && i.input === undefined ? "manquante" : i.message}`)
+      .join("\n");
+    throw new Error(`Configuration invalide :\n${details}`);
+  }
+  return r.data;
+}

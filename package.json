@@ -1,0 +1,38 @@
+{
+  "name": "opsvera-agent",
+  "version": "0.1.0",
+  "description": "Équipe d’agents IA d’Opsvera : Directeur, validation humaine par Telegram",
+  "main": "dist/src/index.js",
+  "scripts": {
+    "dev": "tsx src/index.ts",
+    "build": "tsc -p tsconfig.build.json",
+    "start": "node dist/src/index.js",
+    "typecheck": "tsc --noEmit",
+    "test": "tsx --test test/*.test.ts"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/adiel-sml/opsvera-agent.git"
+  },
+  "license": "UNLICENSED",
+  "bugs": {
+    "url": "https://github.com/adiel-sml/opsvera-agent/issues"
+  },
+  "homepage": "https://github.com/adiel-sml/opsvera-agent#readme",
+  "dependencies": {
+    "@anthropic-ai/sdk": "^1.22.0",
+    "pg": "^8.23.1",
+    "zod": "^4.6.7"
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.12",
+    "@types/pg": "^8.23.1",
+    "tsx": "^4.23.16",
+    "typescript": "^7.0.2"
+  },
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": ">=22"
+  }
+}
