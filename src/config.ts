@@ -16,6 +16,20 @@ const Schema = z.object({
   MODELE_COMMERCIAL: z.string().default("claude-sonnet-5-5"),
   EFFORT_COMMERCIAL: Effort.default("medium"),
 
+  MODELE_FINANCE: z.string().default("claude-haiku-5-5"),
+  EFFORT_FINANCE: Effort.default("medium"),
+
+  // Stripe en lecture seule (clé restreinte « rk_… »). Une deuxième clé si les applis ont des comptes Stripe séparés.
+  STRIPE_CLE: z.string().optional(),
+  STRIPE_NOM: z.string().default("Stripe"),
+  STRIPE_CLE_2: z.string().optional(),
+  STRIPE_NOM_2: z.string().default("Stripe 2"),
+
+  // Brief du matin
+  HEURE_BRIEF: z.coerce.number().int().min(0).max(23).default(8),
+  URSSAF_PERIODICITE: z.enum(["mensuelle", "trimestrielle"]).optional(),
+  SEUIL_TVA_EUR: z.coerce.number().positive().default(37500),
+
   // Entrée web du hub (formulaire du site). Sans HUB_SECRET, elle reste fermée.
   PORT: z.coerce.number().int().min(1).max(65535).default(8080),
   HUB_SECRET: z.string().min(32, "doit faire au moins 32 caractères").optional(),

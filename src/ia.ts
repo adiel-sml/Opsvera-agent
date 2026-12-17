@@ -39,12 +39,17 @@ export class IaClaude implements Ia {
       output_config: { effort: r.effort },
       // Met en cache le début de la requête (instructions, connaissances, outils) : moins cher d'un tour à l'autre.
       cache_control: { type: "ephemeral" },
-      // Si un filtre de sécurité refuse la demande, l'API la rejoue d'elle-même sur un modèle de repli.
-      betas: ["server-side-fallback-2026-07-01"],
-      fallbacks: "default",
+      // Si un filtre de sécurité refuse la demande, l'API la rejoue d'elle-même sur un modèle de repli
+      // (pas de repli côté serveur pour Haiku : son refus est alors traité par la boucle).
+      ...(accepteRepli(r.modele) ? { betas: ["server-side-fallback-2026-07-01"], fallbacks: "default" as const } : {}),
     });
     return flux.finalMessage();
   }
+}
+
+/** Modèles qui acceptent le repli automatique côté serveur. */
+export function accepteRepli(modele: string): boolean {
+  return /^claude-(opus-5|sonnet-5-5|fable-5|mythos-5)/.test(modele);
 }
 
 // Tarifs en dollars par million de tokens (entrée, sortie), pour le suivi du budget.

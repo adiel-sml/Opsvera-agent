@@ -90,6 +90,19 @@ export interface Store {
 
   getParametre<T>(cle: string): Promise<T | null>;
   setParametre(cle: string, valeur: unknown): Promise<void>;
+
+  /**
+   * Efface ce qui est plus ancien que `avant` : journal, échanges, tâches sans activité depuis,
+   * propositions déjà décidées. Les notes (connaissances) et les propositions en attente sont gardées.
+   */
+  purger(avant: Date): Promise<Purge>;
+}
+
+export interface Purge {
+  taches: number;
+  journal: number;
+  approbations: number;
+  echanges: number;
 }
 
 /** Date du jour à Paris, au format AAAA-MM-JJ. */
@@ -234,6 +247,16 @@ export class PgStore implements Store {
       [cle, JSON.stringify(valeur)],
     );
   }
+
+  async purger(avant: Date): Promise<Purge> {
+    const n = async (sql: string) => (await this.pool.query(sql, [avant])).rowCount ?? 0;
+    return {
+      approbations: await n(`DELETE FROM approbations WHERE cree_le < $1 AND statut <> 'en_attente'`),
+      taches: await n(`DELETE FROM taches WHERE maj_le < $1`),
+      journal: await n(`DELETE FROM journal WHERE cree_le < $1`),
+      echanges: await n(`DELETE FROM echanges WHERE cree_le < $1`),
+    };
+  }
 }
 
 // ---------------------------------------------------------------- Mémoire (tests)
@@ -252,7 +275,7 @@ export class MemoireStore implements Store {
   async creerTache(t: { titre: string; description?: string; agent?: NomAgent; source?: string }) {
     const maintenant = new Date();
     const tache: Tache = {
-      id: this.taches.length + 1,
+      id: this.taches.reduce((m, x) => Math.max(m, x.id), 0) + 1,
       titre: t.titre,
       description: t.description ?? "",
       agent: t.agent ?? "directeur",
@@ -301,7 +324,7 @@ export class MemoireStore implements Store {
     motif?: string;
   }) {
     const ap: Approbation = {
-      id: this.approbations.length + 1,
+      id: this.approbations.reduce((m, x) => Math.max(m, x.id), 0) + 1,
       tache_id: a.tache_id ?? null,
       agent: a.agent,
       type_action: a.type_action,
@@ -364,5 +387,24 @@ export class MemoireStore implements Store {
 
   async setParametre(cle: string, valeur: unknown) {
     this.parametres.set(cle, structuredClone(valeur));
+  }
+
+  async purger(avant: Date): Promise<Purge> {
+    const garder = <T>(liste: T[], vieux: (x: T) => boolean) => {
+      const avantNb = liste.length;
+      const reste = liste.filter((x) => !vieux(x));
+      return { reste, n: avantNb - reste.length };
+    };
+    const a = garder(this.approbations, (x) => x.cree_le < avant && x.statut !== "en_attente");
+    const t = garder(this.taches, (x) => x.maj_le < avant);
+    const j = garder(this.journal, (x) => x.cree_le < avant);
+    const e = garder(this.echanges, (x) => x.cree_le < avant);
+    this.approbations = a.reste;
+    this.taches = t.reste;
+    this.journal = j.reste;
+    this.echanges = e.reste;
+    const supprimees = new Set(this.taches.map((x) => x.id));
+    for (const x of this.approbations) if (x.tache_id && !supprimees.has(x.tache_id)) x.tache_id = null;
+    return { approbations: a.n, taches: t.n, journal: j.n, echanges: e.n };
   }
 }
