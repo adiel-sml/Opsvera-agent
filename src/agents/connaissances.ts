@@ -39,7 +39,7 @@ Pour : artisans et indépendants. Promesse : « le devis prêt avant de quitter 
 Pour : soirées entre amis, couples, et jeu en solo. Jeux de soirée sur un seul téléphone qu'on se passe,
 ou en « mode salon » (chacun sur son téléphone, avec un code). Gratuit, sans compte, sans publicité, hors ligne,
 s'installe sur l'écran d'accueil (iPhone, iPad, Android).
-Jeux (21) :
+Plus de vingt jeux, rangés dans l'appli en trois univers (Soirée, Couple, Solo) :
 - Rôles secrets : La House (des secrets, une Voix qui sait tout : le jeu qui tient toute la soirée en mode salon,
   avec cagnottes, buzz, indices, missions, votes et finale), L'Héritage (un testament, des complices cachés),
   Bunker, Le Psy, Undercover, Loup-garou (l'appli fait le meneur).
