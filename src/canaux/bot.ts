@@ -11,6 +11,7 @@ const AIDE = `Écris-moi simplement ce que tu veux : je transmets au Directeur I
 Commandes :
 /taches : les tâches en cours
 /attente : les actions qui attendent ta validation
+/brief : le brief du matin, tout de suite
 /cout : la dépense IA du jour
 /aide : ce message`;
 
@@ -20,6 +21,8 @@ export interface DependancesBot {
   actions: Actions;
   /** Transmet une demande au Directeur et renvoie sa réponse. */
   gererDemande: (texte: string) => Promise<string>;
+  /** Prépare le brief du matin (agent Finance + ce qui attend Adiel). */
+  brief?: () => Promise<string>;
   proprietaireFixe?: number;
   budgetJourUsd: number;
 }
@@ -101,6 +104,15 @@ export class Bot {
       const enAttente = await this.d.store.listerApprobations("en_attente");
       if (enAttente.length === 0) await this.d.api.envoyer(m.chat.id, "Rien n'attend ta validation.");
       for (const a of enAttente) await this.notifierApprobation(a.id);
+      return;
+    }
+    if (texte.startsWith("/brief")) {
+      if (!this.d.brief) {
+        await this.d.api.envoyer(m.chat.id, "Le brief n'est pas encore en service.");
+        return;
+      }
+      await this.d.api.ecrit(m.chat.id);
+      await this.d.api.envoyer(m.chat.id, await this.d.brief());
       return;
     }
     if (texte.startsWith("/cout")) {

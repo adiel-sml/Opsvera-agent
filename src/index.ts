@@ -1,6 +1,8 @@
 // Point d'entrée : lit la configuration, prépare la base et démarre le bot Telegram.
 import { commercial } from "./agents/commercial.js";
 import { directeur } from "./agents/directeur.js";
+import { finance } from "./agents/finance.js";
+import { creerBrief } from "./brief.js";
 import { Bot, ecouter } from "./canaux/bot.js";
 import { creerServeurHttp } from "./canaux/http.js";
 import { TelegramHttp } from "./canaux/telegram.js";
@@ -9,6 +11,8 @@ import { PgStore } from "./db/store.js";
 import { actionEnvoyerEmail } from "./executeur.js";
 import { creerGestionnaire, creerTraitementContact } from "./hub.js";
 import { IaClaude } from "./ia.js";
+import { demarrerPlanificateur, tacheNettoyage } from "./planificateur.js";
+import { StripeLecture } from "./stripe.js";
 
 async function main() {
   const cfg = lireConfig();
@@ -36,7 +40,23 @@ async function main() {
     limites,
     notifierApprobation: (id) => bot.notifierApprobation(id),
   });
-  bot = new Bot({ api, store, actions, gererDemande, proprietaireFixe: cfg.TELEGRAM_PROPRIETAIRE_ID, budgetJourUsd: cfg.BUDGET_JOUR_USD });
+  const stripe = new StripeLecture(
+    [
+      ...(cfg.STRIPE_CLE ? [{ nom: cfg.STRIPE_NOM, cle: cfg.STRIPE_CLE }] : []),
+      ...(cfg.STRIPE_CLE_2 ? [{ nom: cfg.STRIPE_NOM_2, cle: cfg.STRIPE_CLE_2 }] : []),
+    ],
+  );
+  const brief = creerBrief({
+    ia,
+    store,
+    finance: finance(cfg.MODELE_FINANCE, cfg.EFFORT_FINANCE, stripe),
+    limites,
+    reglages: { periodiciteUrssaf: cfg.URSSAF_PERIODICITE, seuilTvaEur: cfg.SEUIL_TVA_EUR },
+  });
+  bot = new Bot({
+    api, store, actions, gererDemande, brief,
+    proprietaireFixe: cfg.TELEGRAM_PROPRIETAIRE_ID, budgetJourUsd: cfg.BUDGET_JOUR_USD,
+  });
 
   const recevoirContact = creerTraitementContact({
     ia,
@@ -67,9 +87,23 @@ async function main() {
       ? `Entrée du formulaire ouverte sur le port ${cfg.PORT} (agent Commercial : ${cfg.MODELE_COMMERCIAL}).`
       : "HUB_SECRET absente : l'entrée du formulaire du site reste fermée.",
   );
+  console.log(
+    `Brief du matin à ${cfg.HEURE_BRIEF} h (agent Finance : ${cfg.MODELE_FINANCE}, ` +
+      `${stripe.relie ? "Stripe relié" : "Stripe non relié : ajoute STRIPE_CLE"}).`,
+  );
   if (!cfg.BREVO_API_KEY) console.log("BREVO_API_KEY absente : les e-mails validés ne pourront pas partir.");
 
+  const planificateur = demarrerPlanificateur(
+    store,
+    [
+      tacheNettoyage(store),
+      { nom: "brief", heure: cfg.HEURE_BRIEF, executer: async (m) => bot.prevenir(await brief(m)) },
+    ],
+    arret.signal,
+  );
+
   await ecouter(api, bot, arret.signal);
+  await planificateur;
   serveur.closeAllConnections();
   await new Promise((ok) => serveur.close(ok));
   await store.fermer();

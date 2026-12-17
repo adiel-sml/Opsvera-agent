@@ -60,6 +60,26 @@ function contrat(nom: string, fabrique: () => Promise<Store>) {
       await s.setParametre("p", 43);
       assert.equal(await s.getParametre<number>("p"), 43);
     });
+
+    test("purge : rien avant la limite, tout après sauf notes et propositions en attente", async () => {
+      const s = await fabrique();
+      const t = await s.creerTache({ titre: "Message", source: "formulaire" });
+      await s.creerApprobation({ tache_id: t.id, agent: "commercial", type_action: "envoyer_email", contenu: {} });
+      const a2 = await s.creerApprobation({ tache_id: t.id, agent: "commercial", type_action: "envoyer_email", contenu: {} });
+      await s.decider(a2.id, "refusee");
+      await s.journaliser({ tache_id: t.id, agent: "x", type: "info" });
+      await s.ajouterEchange("adiel", "bonjour");
+      await s.enregistrerConnaissance("Clients", "note");
+
+      assert.deepEqual(await s.purger(new Date(Date.now() - 86_400_000)), { taches: 0, journal: 0, approbations: 0, echanges: 0 });
+      assert.deepEqual(await s.purger(new Date(Date.now() + 86_400_000)), { taches: 1, journal: 1, approbations: 1, echanges: 1 });
+      assert.deepEqual(await s.listerTaches(), []);
+      const restantes = await s.listerApprobations("en_attente");
+      assert.equal(restantes.length, 1);
+      assert.equal(restantes[0].tache_id, null);
+      assert.equal((await s.listerConnaissances()).length, 1);
+      assert.deepEqual(await s.derniersEchanges(5), []);
+    });
   });
 }
 

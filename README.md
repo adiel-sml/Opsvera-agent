@@ -18,6 +18,14 @@ Le plan complet (agents, règles, étapes) est dans [docs/plan.md](docs/plan.md)
 - l'agent Commercial (Claude Sonnet 5.5) te le résume sur Telegram et prépare une réponse, qui ne peut aller qu'à
   l'adresse du visiteur et ne part qu'après ton clic sur « Valider ».
 
+**Étape 3, ce qui fonctionne :**
+- chaque matin (8 h par défaut), un brief sur Telegram : l'agent Finance (Claude Haiku 5.5) lit Stripe en lecture seule
+  (encaissements d'hier, du mois et de l'année, abonnements, impayés), situe le CA par rapport au seuil de franchise de TVA
+  et rappelle la prochaine déclaration URSSAF ; suit la liste de ce qui attend ta décision ;
+- la commande `/brief` pour l'avoir tout de suite ;
+- le nettoyage automatique : chaque nuit, ce qui a plus de 3 ans est effacé (journal, échanges, tâches, propositions déjà
+  décidées). Tes notes sont gardées.
+
 ## Ce qu'il te faut
 
 1. **Une clé API Anthropic** : sur [console.anthropic.com](https://console.anthropic.com), crée un compte (ce n'est pas
@@ -49,6 +57,12 @@ Chaque mise à jour de la branche `main` est mise en ligne automatiquement. Coû
 5. Railway redémarre le service tout seul. Dans l'onglet **Deployments**, puis **View logs**, tu dois voir
    « Hub Opsvera démarré ».
 6. Ouvre ton bot sur Telegram et envoie **/start**.
+
+**Relier Stripe (étape 3).** Dans Stripe : **Développeurs**, **Clés API**, **Créer une clé restreinte**. Nomme-la
+« Hub Opsvera (lecture) » et donne-lui seulement l'accès **Lecture** à *Charges*, *Subscriptions* et *Invoices*
+(aucune écriture). Copie la clé (`rk_live_…`) dans la variable `STRIPE_CLE` du service sur Railway. Si une appli a son
+propre compte Stripe, mets sa clé dans `STRIPE_CLE_2` (et des noms dans `STRIPE_NOM` / `STRIPE_NOM_2`). Ajoute aussi
+`URSSAF_PERIODICITE` (`mensuelle` ou `trimestrielle`).
 
 **Relier le formulaire du site (étape 2).** Dans **Settings**, **Networking**, **Generate Domain** donne une adresse
 publique au hub. Ajoute la variable `HUB_SECRET` (au moins 32 caractères aléatoires). Côté Vercel, dans le projet du
@@ -98,6 +112,7 @@ cd opsvera-agent && git pull && docker compose up -d --build
 | `/taches` | Tâches en cours |
 | `/attente` | Actions qui attendent ta validation (renvoyées avec leurs boutons) |
 | `/cout` | Dépense IA du jour |
+| `/brief` | Le brief du matin, tout de suite |
 | `/aide` | Rappel des commandes |
 
 ## Sécurité
