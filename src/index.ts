@@ -2,6 +2,7 @@
 import { commercial } from "./agents/commercial.js";
 import { directeur } from "./agents/directeur.js";
 import { finance } from "./agents/finance.js";
+import { marketing } from "./agents/marketing.js";
 import { creerBrief } from "./brief.js";
 import { Bot, ecouter } from "./canaux/bot.js";
 import { creerServeurHttp } from "./canaux/http.js";
@@ -12,6 +13,7 @@ import { actionEnvoyerEmail } from "./executeur.js";
 import { creerGestionnaire, creerTraitementContact } from "./hub.js";
 import { IaClaude } from "./ia.js";
 import { demarrerPlanificateur, tacheNettoyage } from "./planificateur.js";
+import { creerIdeesSemaine } from "./semaine.js";
 import { StripeLecture } from "./stripe.js";
 
 async function main() {
@@ -53,8 +55,9 @@ async function main() {
     limites,
     reglages: { periodiciteUrssaf: cfg.URSSAF_PERIODICITE, seuilTvaEur: cfg.SEUIL_TVA_EUR },
   });
+  const idees = creerIdeesSemaine({ ia, store, marketing: marketing(cfg.MODELE_MARKETING, cfg.EFFORT_MARKETING), limites });
   bot = new Bot({
-    api, store, actions, gererDemande, brief,
+    api, store, actions, gererDemande, brief, idees,
     proprietaireFixe: cfg.TELEGRAM_PROPRIETAIRE_ID, budgetJourUsd: cfg.BUDGET_JOUR_USD,
   });
 
@@ -91,6 +94,8 @@ async function main() {
     `Brief du matin à ${cfg.HEURE_BRIEF} h (agent Finance : ${cfg.MODELE_FINANCE}, ` +
       `${stripe.relie ? "Stripe relié" : "Stripe non relié : ajoute STRIPE_CLE"}).`,
   );
+  const JOURS = ["lundi", "mardi", "mercredi", "jeudi", "vendredi", "samedi", "dimanche"];
+  console.log(`Idées de publications le ${JOURS[cfg.JOUR_IDEES - 1]} à ${cfg.HEURE_IDEES} h (agent Marketing : ${cfg.MODELE_MARKETING}).`);
   if (!cfg.BREVO_API_KEY) console.log("BREVO_API_KEY absente : les e-mails validés ne pourront pas partir.");
 
   const planificateur = demarrerPlanificateur(
@@ -98,6 +103,7 @@ async function main() {
     [
       tacheNettoyage(store),
       { nom: "brief", heure: cfg.HEURE_BRIEF, executer: async (m) => bot.prevenir(await brief(m)) },
+      { nom: "idees", heure: cfg.HEURE_IDEES, jours: [cfg.JOUR_IDEES], executer: async (m) => bot.prevenirTous(await idees(m)) },
     ],
     arret.signal,
   );

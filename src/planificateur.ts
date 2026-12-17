@@ -1,4 +1,4 @@
-// Tâches quotidiennes du hub : nettoyage des vieilles données et brief du matin.
+// Tâches planifiées du hub : nettoyage, brief du matin, idées de la semaine.
 // Chaque tâche note le jour de sa dernière exécution dans la base : un redémarrage ne la relance pas deux fois.
 import { jourParis, type Store } from "./db/store.js";
 
@@ -6,8 +6,14 @@ export interface TacheQuotidienne {
   nom: string;
   /** Heure de Paris (0 à 23) à partir de laquelle la tâche peut tourner. */
   heure: number;
+  /** Jours de la semaine (1 = lundi … 7 = dimanche, heure de Paris). Absent : tous les jours. */
+  jours?: number[];
   executer: (maintenant: Date) => Promise<void>;
 }
+
+const JOURS = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
+const jourSemaineParis = (d: Date) =>
+  JOURS.indexOf(new Intl.DateTimeFormat("en-GB", { timeZone: "Europe/Paris", weekday: "short" }).format(d)) + 1;
 
 const heureParis = (d: Date) =>
   Number(new Intl.DateTimeFormat("en-GB", { timeZone: "Europe/Paris", hour: "2-digit", hourCycle: "h23" }).format(d));
@@ -17,6 +23,7 @@ export async function verifierTaches(store: Store, taches: TacheQuotidienne[], m
   const jour = jourParis(maintenant);
   for (const t of taches) {
     const cle = `derniere_execution:${t.nom}`;
+    if (t.jours && !t.jours.includes(jourSemaineParis(maintenant))) continue;
     if (heureParis(maintenant) < t.heure || (await store.getParametre<string>(cle)) === jour) continue;
     // Noté avant d'exécuter : en cas d'erreur, on ne réessaie pas en boucle toute la journée.
     await store.setParametre(cle, jour);

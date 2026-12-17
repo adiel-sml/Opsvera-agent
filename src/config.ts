@@ -19,6 +19,12 @@ const Schema = z.object({
   MODELE_FINANCE: z.string().default("claude-haiku-5-5"),
   EFFORT_FINANCE: Effort.default("medium"),
 
+  MODELE_MARKETING: z.string().default("claude-sonnet-5-5"),
+  EFFORT_MARKETING: Effort.default("medium"),
+  // Idées de publications : jour (1 = lundi … 7 = dimanche) et heure, heure de Paris
+  JOUR_IDEES: z.coerce.number().int().min(1).max(7).default(1),
+  HEURE_IDEES: z.coerce.number().int().min(0).max(23).default(9),
+
   // Stripe en lecture seule (clé restreinte « rk_… »). Une deuxième clé si les applis ont des comptes Stripe séparés.
   STRIPE_CLE: z.string().optional(),
   STRIPE_NOM: z.string().default("Stripe"),

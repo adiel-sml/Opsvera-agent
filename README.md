@@ -26,6 +26,15 @@ Le plan complet (agents, règles, étapes) est dans [docs/plan.md](docs/plan.md)
 - le nettoyage automatique : chaque nuit, ce qui a plus de 3 ans est effacé (journal, échanges, tâches, propositions déjà
   décidées). Tes notes sont gardées.
 
+**Étape 4, ce qui fonctionne :**
+- chaque lundi à 9 h, l'agent Marketing (Claude Sonnet 5.5) t'envoie 3 à 5 idées de publications prêtes à l'emploi
+  (scripts TikTok / Shorts pour Ça Joue, posts LinkedIn ou Facebook pour FlashDevis et Opsvera), une par message ;
+- la commande `/idees` pour en avoir tout de suite ;
+- rien n'est publié : chaque idée devient une tâche. Dis au Directeur « publiée #12 » ou « écarte #13 » ; l'agent
+  Marketing s'en sert pour ne pas se répéter ;
+- les règles de communication sont vérifiées par le code : jamais « gratuit », pas de prix, pas de +18 ni de #apéro,
+  pas de GoWithMe.
+
 ## Ce qu'il te faut
 
 1. **Une clé API Anthropic** : sur [console.anthropic.com](https://console.anthropic.com), crée un compte (ce n'est pas
@@ -113,6 +122,7 @@ cd opsvera-agent && git pull && docker compose up -d --build
 | `/attente` | Actions qui attendent ta validation (renvoyées avec leurs boutons) |
 | `/cout` | Dépense IA du jour |
 | `/brief` | Le brief du matin, tout de suite |
+| `/idees` | Des idées de publications, tout de suite |
 | `/aide` | Rappel des commandes |
 
 ## Sécurité

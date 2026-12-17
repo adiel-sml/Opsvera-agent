@@ -12,6 +12,7 @@ Commandes :
 /taches : les tâches en cours
 /attente : les actions qui attendent ta validation
 /brief : le brief du matin, tout de suite
+/idees : des idées de publications, tout de suite
 /cout : la dépense IA du jour
 /aide : ce message`;
 
@@ -23,6 +24,8 @@ export interface DependancesBot {
   gererDemande: (texte: string) => Promise<string>;
   /** Prépare le brief du matin (agent Finance + ce qui attend Adiel). */
   brief?: () => Promise<string>;
+  /** Prépare les idées de publications (agent Marketing) : un message par idée. */
+  idees?: () => Promise<string[]>;
   proprietaireFixe?: number;
   budgetJourUsd: number;
 }
@@ -57,6 +60,11 @@ export class Bot {
   async prevenir(texte: string): Promise<void> {
     const proprio = await this.proprietaire();
     if (proprio) await this.d.api.envoyer(proprio, texte);
+  }
+
+  /** Envoie plusieurs messages à Adiel, dans l'ordre. */
+  async prevenirTous(textes: string[]): Promise<void> {
+    for (const t of textes) await this.prevenir(t);
   }
 
   async notifierApprobation(id: number): Promise<void> {
@@ -113,6 +121,15 @@ export class Bot {
       }
       await this.d.api.ecrit(m.chat.id);
       await this.d.api.envoyer(m.chat.id, await this.d.brief());
+      return;
+    }
+    if (texte.startsWith("/idees") || texte.startsWith("/idées")) {
+      if (!this.d.idees) {
+        await this.d.api.envoyer(m.chat.id, "L'agent Marketing n'est pas encore en service.");
+        return;
+      }
+      await this.d.api.ecrit(m.chat.id);
+      for (const t of await this.d.idees()) await this.d.api.envoyer(m.chat.id, t);
       return;
     }
     if (texte.startsWith("/cout")) {
