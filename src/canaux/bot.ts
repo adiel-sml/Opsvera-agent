@@ -33,6 +33,16 @@ export function formaterApprobation(a: Approbation): string {
   return `${entete}\n\nAction : ${a.type_action}\n${JSON.stringify(a.contenu, null, 2)}`;
 }
 
+/** Telegram affiche le texte brut : on retire le Markdown que le modèle pourrait quand même écrire. */
+export function texteBrut(t: string): string {
+  return t
+    .replace(/\*\*(.+?)\*\*/gs, "$1")
+    .replace(/__(.+?)__/gs, "$1")
+    .replace(/^#{1,6}\s+/gm, "")
+    .replace(/^(\s*)[*•]\s+/gm, "$1- ")
+    .replace(/(^|[\s(])\*([^*\n]+)\*(?=[\s).,;:!?]|$)/gm, "$1$2");
+}
+
 export class Bot {
   constructor(private d: DependancesBot) {}
 
@@ -103,6 +113,7 @@ export class Bot {
       await this.d.store.journaliser({ agent: "directeur", type: "erreur", contenu: { erreur: message } });
       reponse = `Le Directeur a rencontré une erreur, la demande est en pause : ${message}`;
     }
+    reponse = texteBrut(reponse);
     await this.d.store.ajouterEchange("directeur", reponse);
     await this.d.api.envoyer(m.chat.id, reponse);
   }

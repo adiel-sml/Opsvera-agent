@@ -49,6 +49,12 @@ export interface Echange {
   cree_le: Date;
 }
 
+export interface Connaissance {
+  sujet: string;
+  contenu: string;
+  maj_le: Date;
+}
+
 export interface Store {
   initialiser(): Promise<void>;
   fermer(): Promise<void>;
@@ -77,6 +83,10 @@ export interface Store {
 
   ajouterEchange(role: Echange["role"], texte: string): Promise<void>;
   derniersEchanges(n: number): Promise<Echange[]>;
+
+  /** Crée ou remplace la connaissance d'un sujet ; un contenu vide la supprime. */
+  enregistrerConnaissance(sujet: string, contenu: string): Promise<void>;
+  listerConnaissances(): Promise<Connaissance[]>;
 
   getParametre<T>(cle: string): Promise<T | null>;
   setParametre(cle: string, valeur: unknown): Promise<void>;
@@ -197,6 +207,22 @@ export class PgStore implements Store {
     return lignes.reverse();
   }
 
+  async enregistrerConnaissance(sujet: string, contenu: string) {
+    if (!contenu.trim()) {
+      await this.pool.query(`DELETE FROM connaissances WHERE sujet = $1`, [sujet]);
+      return;
+    }
+    await this.pool.query(
+      `INSERT INTO connaissances (sujet, contenu) VALUES ($1, $2)
+       ON CONFLICT (sujet) DO UPDATE SET contenu = EXCLUDED.contenu, maj_le = now()`,
+      [sujet, contenu],
+    );
+  }
+
+  async listerConnaissances() {
+    return this.tous<Connaissance>(`SELECT sujet, contenu, maj_le FROM connaissances ORDER BY sujet`);
+  }
+
   async getParametre<T>(cle: string) {
     const r = await this.un<{ valeur: T }>(`SELECT valeur FROM parametres WHERE cle = $1`, [cle]);
     return r ? r.valeur : null;
@@ -218,6 +244,7 @@ export class MemoireStore implements Store {
   approbations: Approbation[] = [];
   echanges: Echange[] = [];
   parametres = new Map<string, unknown>();
+  connaissances = new Map<string, Connaissance>();
 
   async initialiser() {}
   async fermer() {}
@@ -320,6 +347,15 @@ export class MemoireStore implements Store {
 
   async derniersEchanges(n: number) {
     return this.echanges.slice(-n).map((e) => ({ ...e }));
+  }
+
+  async enregistrerConnaissance(sujet: string, contenu: string) {
+    if (!contenu.trim()) this.connaissances.delete(sujet);
+    else this.connaissances.set(sujet, { sujet, contenu, maj_le: new Date() });
+  }
+
+  async listerConnaissances() {
+    return [...this.connaissances.values()].sort((a, b) => a.sujet.localeCompare(b.sujet)).map((c) => ({ ...c }));
   }
 
   async getParametre<T>(cle: string) {

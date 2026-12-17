@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
+import { texteBrut } from "../src/canaux/bot.js";
 import { decouper } from "../src/canaux/telegram.js";
 import { lireConfig } from "../src/config.js";
 import { MemoireStore } from "../src/db/store.js";
@@ -61,4 +62,19 @@ test("découpage des longs messages Telegram", () => {
   const morceaux = decouper(long, 1000);
   assert.ok(morceaux.every((m) => m.length <= 1000));
   assert.equal(morceaux.join("\n"), long);
+});
+
+test("contexte du Directeur : les notes enregistrées sont redonnées à chaque demande", async () => {
+  const store = new MemoireStore();
+  await store.enregistrerConnaissance("Clients", "3 artisans abonnés à FlashDevis");
+  await store.ajouterEchange("adiel", "Point clients ?");
+  const e = await preparerEntree(store, "Point clients ?");
+  assert.match(e, /Notes enregistrées :\n\[Clients\]\n3 artisans abonnés à FlashDevis/);
+  const vide = await preparerEntree(new MemoireStore(), "x");
+  assert.match(vide, /Notes enregistrées :\n\(aucune pour l'instant\)/);
+});
+
+test("texte brut pour Telegram : le Markdown est retiré", () => {
+  const md = "**Ce que j'ai fait :**\n* tâche **n°2** créée\n## Suite\n*Ça Joue+ :* à voir\nprix 2*3 = 6";
+  assert.equal(texteBrut(md), "Ce que j'ai fait :\n- tâche n°2 créée\nSuite\nÇa Joue+ : à voir\nprix 2*3 = 6");
 });

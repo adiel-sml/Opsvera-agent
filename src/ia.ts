@@ -37,6 +37,8 @@ export class IaClaude implements Ia {
       messages: r.messages,
       thinking: { type: "adaptive" },
       output_config: { effort: r.effort },
+      // Met en cache le début de la requête (instructions, connaissances, outils) : moins cher d'un tour à l'autre.
+      cache_control: { type: "ephemeral" },
       // Si un filtre de sécurité refuse la demande, l'API la rejoue d'elle-même sur un modèle de repli.
       betas: ["server-side-fallback-2026-07-01"],
       fallbacks: "default",

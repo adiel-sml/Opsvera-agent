@@ -51,6 +51,13 @@ CREATE TABLE IF NOT EXISTS echanges (
   cree_le TIMESTAMPTZ NOT NULL DEFAULT now()
 );
 
+-- Ce qu'Adiel a appris aux agents (offres, clients, cibles, préférences…), redonné à chaque demande.
+CREATE TABLE IF NOT EXISTS connaissances (
+  sujet   TEXT PRIMARY KEY,
+  contenu TEXT NOT NULL,
+  maj_le  TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+
 CREATE TABLE IF NOT EXISTS parametres (
   cle    TEXT PRIMARY KEY,
   valeur JSONB NOT NULL

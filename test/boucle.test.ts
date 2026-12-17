@@ -36,7 +36,7 @@ test("les outils sont décrits à Claude par un schéma JSON propre", async () =
   const ia = new FauxClaude([texte("ok")]);
   await lancer(ia).resultat;
   const outils = ia.requetes[0].outils;
-  assert.deepEqual(outils.map((o) => o.name), ["creer_tache", "lister_taches", "mettre_a_jour_tache", "proposer_email"]);
+  assert.deepEqual(outils.map((o) => o.name), ["creer_tache", "lister_taches", "mettre_a_jour_tache", "proposer_email", "enregistrer_connaissance"]);
   const email = outils.find((o) => o.name === "proposer_email")!.input_schema as Record<string, unknown>;
   assert.equal(email.type, "object");
   assert.equal("$schema" in email, false);
@@ -122,4 +122,28 @@ test("coût : cache et modèle inconnu", () => {
   assert.ok(Math.abs(coutUsd({ model: "claude-opus-5-5", usage: u } as never) - 0.4) < 1e-9);
   const v = { input_tokens: 1_000_000, output_tokens: 0, cache_read_input_tokens: 0, cache_creation_input_tokens: 0 };
   assert.equal(coutUsd({ model: "modele-inconnu", usage: v } as never), 10);
+});
+
+test("le Directeur connaît Opsvera et ses applis dès le départ", async () => {
+  const ia = new FauxClaude([texte("ok")]);
+  await lancer(ia).resultat;
+  const sys = ia.requetes[0].system;
+  for (const attendu of ["FlashDevis", "12 €/mois", "Ça Joue+", "2,99 €", "SplitEase", "GoWithMe", "SIRET", "texte brut"]) {
+    assert.ok(sys.includes(attendu), `connaissance manquante : ${attendu}`);
+  }
+});
+
+test("enregistrer_connaissance mémorise, remplace et supprime", async () => {
+  const ia = new FauxClaude([
+    appelOutil("enregistrer_connaissance", { sujet: "FlashDevis : cibles", contenu: "Plombiers à Marseille" }),
+    appelOutil("enregistrer_connaissance", { sujet: "FlashDevis : cibles", contenu: "Plombiers et électriciens, région PACA" }),
+    appelOutil("enregistrer_connaissance", { sujet: "Brouillon", contenu: "x" }),
+    appelOutil("enregistrer_connaissance", { sujet: "Brouillon", contenu: "  " }),
+    texte("Noté."),
+  ]);
+  const { store, resultat } = lancer(ia);
+  await resultat;
+  assert.deepEqual(await store.listerConnaissances().then((l) => l.map((c) => [c.sujet, c.contenu])), [
+    ["FlashDevis : cibles", "Plombiers et électriciens, région PACA"],
+  ]);
 });

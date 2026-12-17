@@ -41,6 +41,16 @@ function contrat(nom: string, fabrique: () => Promise<Store>) {
       assert.ok(Math.abs((await s.coutDuJour()) - 0.375) < 1e-9);
     });
 
+    test("connaissances : création, remplacement, suppression", async () => {
+      const s = await fabrique();
+      await s.enregistrerConnaissance("B", "deux");
+      await s.enregistrerConnaissance("A", "un");
+      await s.enregistrerConnaissance("A", "un bis");
+      assert.deepEqual((await s.listerConnaissances()).map((c) => [c.sujet, c.contenu]), [["A", "un bis"], ["B", "deux"]]);
+      await s.enregistrerConnaissance("B", "");
+      assert.deepEqual((await s.listerConnaissances()).map((c) => c.sujet), ["A"]);
+    });
+
     test("échanges et paramètres", async () => {
       const s = await fabrique();
       for (const t of ["1", "2", "3"]) await s.ajouterEchange("adiel", t);
@@ -64,7 +74,7 @@ if (url) {
     await s.initialiser(); // le schéma peut être rejoué
     const c = new pg.Client(url);
     await c.connect();
-    await c.query("TRUNCATE taches, journal, approbations, echanges, parametres RESTART IDENTITY CASCADE");
+    await c.query("TRUNCATE taches, journal, approbations, echanges, parametres, connaissances RESTART IDENTITY CASCADE");
     await c.end();
     ouverts.push(s);
     return s;
