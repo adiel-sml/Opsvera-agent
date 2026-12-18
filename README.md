@@ -85,6 +85,15 @@ Le plan complet (agents, règles, étapes) est dans [docs/plan.md](docs/plan.md)
   ce qu'elle peut rapporter, l'effort et la prochaine étape. Elle devient une tâche ; Adiel décide ;
 - `/affaires` lance le rapport tout de suite.
 
+**Publicité :**
+- le dimanche à 11 h (`JOUR_PUB`, `HEURE_PUB`), l'agent Publicité part des vues notées par Adiel (« publiée #12, 3 400 vues »)
+  et propose au plus 2 pubs : quoi booster, sur quelle plateforme, pour quel public (18 ans et plus), quel budget
+  (`PUB_BUDGET_MAX_EUR` au total, 20 € par défaut) et quand arrêter. Sans aucune vue notée, il ne propose rien
+  (et l'IA n'est pas appelée) ;
+- il n'a accès à aucun compte publicitaire : Adiel lance la pub lui-même, puis dit au Directeur ce qu'elle a donné
+  (« pub #12 : 8 €, 6 000 vues, 3 achats »), que l'agent relit la semaine suivante ;
+- `/pub` lance la proposition tout de suite.
+
 **Bilan du vendredi :**
 - chaque vendredi à 17 h, le bilan des 7 derniers jours : argent encaissé et abonnements (Stripe), messages du site et
   réponses envoyées, tâches, idées de publications, dépense IA, comparés à la semaine d'avant ;
@@ -192,6 +201,7 @@ cd opsvera-agent && git pull && docker compose up -d --build
 | `/idees` | Des idées de publications, tout de suite |
 | `/scripts` | Les scripts facecam Ça Joue du jour, tout de suite |
 | `/commentaire …` | La réponse à un commentaire (ou envoyer une capture d'écran) |
+| `/pub` | Quelle vidéo booster, pour qui et avec quel petit budget |
 | `/affaires` | Le rapport d'affaires de la semaine, tout de suite |
 | `/seo` | Contrôler les sites et voir quoi améliorer sur Google |
 | `/prospection` | Chercher tout de suite des artisans à contacter pour FlashDevis |

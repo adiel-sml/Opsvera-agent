@@ -19,6 +19,7 @@ export const COMMANDES: { commande: string; description: string }[] = [
   { commande: "idees", description: "Des idées de publications, tout de suite" },
   { commande: "brief", description: "Le brief du matin (argent, abonnements), tout de suite" },
   { commande: "affaires", description: "Le rapport d'affaires : jeux, fonctionnalités, marchés à saisir" },
+  { commande: "pub", description: "Quelle vidéo booster, pour qui et avec quel petit budget" },
   { commande: "bilan", description: "Le bilan de la semaine, tout de suite" },
   { commande: "cout", description: "La dépense IA du jour" },
   { commande: "actualiser", description: "Relire le code des applis pour mettre les agents à jour" },
@@ -50,6 +51,8 @@ export interface DependancesBot {
   seo?: () => Promise<string[]>;
   /** Rapport d'affaires de la semaine : un message par affaire. */
   affaires?: () => Promise<string[]>;
+  /** Publicités proposées (agent Publicité) : un message par pub. */
+  pub?: () => Promise<string[]>;
   /** Propose la réponse à un commentaire (texte ou capture d'écran) : un message par réponse. */
   commentaire?: (d: DemandeCommentaire) => Promise<string[]>;
   /** Prépare le bilan de la semaine (chiffres + priorités du Directeur). */
@@ -192,6 +195,15 @@ export class Bot {
       await this.d.api.envoyer(m.chat.id, "💼 Je cherche des affaires pour Opsvera, ça prend quelques minutes…");
       await this.d.api.ecrit(m.chat.id);
       for (const t of await this.d.affaires()) await this.d.api.envoyer(m.chat.id, t);
+      return;
+    }
+    if (texte.startsWith("/pub")) {
+      if (!this.d.pub) {
+        await this.d.api.envoyer(m.chat.id, "L'agent Publicité n'est pas encore en service.");
+        return;
+      }
+      await this.d.api.ecrit(m.chat.id);
+      for (const t of await this.d.pub()) await this.d.api.envoyer(m.chat.id, t);
       return;
     }
     if (texte.startsWith("/bilan")) {
