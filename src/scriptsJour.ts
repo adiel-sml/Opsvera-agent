@@ -50,7 +50,7 @@ export function creerScriptsJour(p: { ia: Ia; store: Store; agent: DefinitionAge
       mot = texteBrut(r.texte);
     } catch (e) {
       const message = e instanceof Error ? e.message : String(e);
-      await p.store.journaliser({ agent: "marketing", type: "erreur", contenu: { scripts: true, erreur: message } });
+      await p.store.journaliser({ agent: "scripts", type: "erreur", contenu: { scripts: true, erreur: message } });
       mot = `L'agent des scripts a rencontré une erreur (${message}).`;
     }
     const scripts = (await p.store.listerTaches({ limite: 1000 }))
@@ -124,7 +124,7 @@ export function creerReponseCommentaire(p: { ia: Ia; store: Store; agent: Defini
       mot = texteBrut(r.texte);
     } catch (e) {
       const message = e instanceof Error ? e.message : String(e);
-      await p.store.journaliser({ agent: "marketing", type: "erreur", contenu: { commentaire: true, erreur: message } });
+      await p.store.journaliser({ agent: "commentaires", type: "erreur", contenu: { commentaire: true, erreur: message } });
       mot = `L'agent des commentaires a rencontré une erreur (${message}).`;
     }
     const reponses = (await p.store.listerTaches({ limite: 1000 }))

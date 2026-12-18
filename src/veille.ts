@@ -109,8 +109,8 @@ interface Proposition {
 
 function agentVeille(modele: string, effort: Effort, appli: Appli, recevoir: (p: Proposition) => void): DefinitionAgent {
   return {
-    // La veille travaille pour le directeur : ses appels sont journalisés à son nom.
     nom: "directeur",
+    poste: "veille",
     modele,
     effort,
     system: SYSTEM_VEILLE,

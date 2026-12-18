@@ -6,7 +6,7 @@ import { creerServeurHttp } from "../src/canaux/http.js";
 import { lireConfig, urlPublique } from "../src/config.js";
 import { MemoireStore } from "../src/db/store.js";
 import { creerLien, DUREE_LIEN_MS, fermerSession, lireCookie, sessionValide, utiliserLien } from "../src/web/acces.js";
-import { histogramme, html } from "../src/web/pages.js";
+import { histogramme, html, pageAgent, pageEquipe, pageJournal } from "../src/web/pages.js";
 import { FauxTelegram, msg } from "./aides.js";
 
 test("accès : un lien ne sert qu'une fois, expire, et crée une session", async () => {
@@ -67,7 +67,7 @@ test("tableau : sans session, rien n'est visible ; le lien du bot ouvre une sess
     await store.creerTache({ titre: "<script>alert(1)</script> Devis", agent: "commercial", source: "formulaire", description: "<img src=x onerror=alert(1)>" });
     await store.journaliser({ agent: "directeur", type: "appel_ia", cout_usd: 0.12, contenu: { modele: "claude-opus-5-5", usage: { input_tokens: 10, output_tokens: 5 } } });
 
-    for (const p of ["/tableau", "/tableau/taches", "/tableau/journal", "/tableau/connaissances", "/tableau/propositions"]) {
+    for (const p of ["/tableau", "/tableau/equipe", "/tableau/equipe/scripts", "/tableau/taches", "/tableau/journal", "/tableau/connaissances", "/tableau/propositions"]) {
       const r = await fetch(url + p);
       assert.equal(r.status, 401, p);
       const t = await r.text();
@@ -107,10 +107,12 @@ test("tableau : sans session, rien n'est visible ; le lien du bot ouvre une sess
     assert.match(taches, /&lt;img src=x onerror=alert\(1\)&gt;/);
     assert.doesNotMatch(taches, /<script>alert/);
 
-    for (const p of ["/tableau/propositions", "/tableau/journal", "/tableau/journal?agent=directeur&type=appel_ia", "/tableau/connaissances", "/tableau/taches?filtre=toutes&agent=commercial"]) {
+    for (const p of ["/tableau/propositions", "/tableau/journal", "/tableau/journal?agent=directeur&details=1", "/tableau/equipe", "/tableau/equipe/directeur", "/tableau/connaissances", "/tableau/taches?filtre=toutes&agent=commercial"]) {
       assert.equal((await avec(p)).status, 200, p);
     }
     assert.equal((await avec("/tableau/inconnu")).status, 404);
+    assert.equal((await avec("/tableau/equipe/inconnu")).status, 404);
+    assert.equal((await avec("/tableau/equipe/seo")).status, 404, "un poste à venir n'a pas de fiche");
     const police = await fetch(url + "/tableau/police/inter.woff2");
     assert.equal(police.status, 200, "la police est servie sans session");
     assert.equal(police.headers.get("content-type"), "font/woff2");
@@ -137,4 +139,36 @@ test("commande /tableau et adresse publique", async () => {
   assert.equal(urlPublique(lireConfig(env)), undefined);
   assert.equal(urlPublique(lireConfig({ ...env, RAILWAY_PUBLIC_DOMAIN: "hub.up.railway.app" })), "https://hub.up.railway.app");
   assert.equal(urlPublique(lireConfig({ ...env, RAILWAY_PUBLIC_DOMAIN: "a", URL_PUBLIQUE: "https://hub.opsvera.fr/" })), "https://hub.opsvera.fr");
+});
+
+test("équipe : organigramme, fiche d'agent avec coût et résultats, activité allégée", async () => {
+  const store = new MemoireStore();
+  const maintenant = new Date();
+  await store.journaliser({ agent: "scripts", type: "appel_ia", cout_usd: 0.4, contenu: { modele: "claude-sonnet-5-5", usage: { input_tokens: 10, output_tokens: 5 } } });
+  await store.journaliser({ agent: "prospection", type: "appel_ia", cout_usd: 0.25, contenu: { modele: "claude-sonnet-5-5", usage: { input_tokens: 10, output_tokens: 5 } } });
+  await store.journaliser({ agent: "scripts", type: "outil", contenu: { outil: "proposer_script", entree: {} } });
+  await store.creerTache({ titre: "Script : le bluff du siècle", agent: "marketing", source: "facecam", description: "Hook…" });
+
+  const equipe = await pageEquipe(store);
+  assert.match(equipe, /Organigramme/);
+  for (const nom of ["Directeur", "Scripts facecam", "Prospection", "Brief du matin", "Veille"]) assert.match(equipe, new RegExp(nom));
+  assert.match(equipe, /href="\/tableau\/equipe\/scripts"/);
+  assert.match(equipe, /Bientôt/);
+
+  const fiche = await pageAgent(store, "scripts", { scripts: "Chaque jour à 7 h" }, maintenant);
+  assert.ok(fiche);
+  assert.match(fiche, /Chaque jour à 7 h/);
+  assert.match(fiche, /Ce qu'il coûte/);
+  assert.match(fiche, /0,40 \$/);
+  assert.doesNotMatch(fiche, /0,25 \$/, "le coût d'un autre poste n'est pas compté");
+  assert.match(fiche, /Ce qu'il rapporte/);
+  assert.match(fiche, /le bluff du siècle/);
+  assert.equal(await pageAgent(store, "rapporteur"), null);
+  assert.equal(await pageAgent(store, "personne"), null);
+
+  const activite = await pageJournal(store, new URLSearchParams());
+  assert.doesNotMatch(activite, /Appel IA/, "les appels IA sont cachés par défaut");
+  assert.match(activite, /Script facecam écrit/);
+  const details = await pageJournal(store, new URLSearchParams("details=1"));
+  assert.match(details, /0,40 \$/);
 });

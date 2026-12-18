@@ -10,7 +10,7 @@ import type { Contact } from "../hub.js";
 import { CHEMIN_DESINSCRIPTION, signatureValide } from "../web/desinscription.js";
 import { COOKIE_EFFACE, cookieSession, fermerSession, lireCookie, NOM_COOKIE, sessionValide, utiliserLien } from "../web/acces.js";
 import {
-  CHEMIN_POLICE, pageApercu, pageConnaissances, pageConnecte, pageConnexion, pageDesinscription, pageDesinscrit, pageJournal,
+  CHEMIN_POLICE, pageApercu, pageConnaissances, pageConnecte, pageConnexion, pageAgent, pageDesinscription, pageDesinscrit, pageEquipe, pageJournal,
   pageNonConnecte, pagePropositions, pageTaches,
 } from "../web/pages.js";
 
@@ -71,7 +71,7 @@ export function creerServeurHttp(p: {
   secret?: string;
   recevoirContact: (c: Contact) => Promise<void>;
   /** Tableau de bord (lecture seule), ouvert par un lien envoyé par le bot. */
-  tableau?: { store: Store; budgetJourUsd: number };
+  tableau?: { store: Store; budgetJourUsd: number; horaires?: Record<string, string> };
   /** Désinscription des e-mails de prospection (liens signés avec HUB_SECRET). */
   desinscription?: { store: Store; secret: string };
   journal?: Pick<Console, "error">;
@@ -146,7 +146,7 @@ function lirePolice(): Promise<Buffer | null> {
 async function servirTableau(
   req: IncomingMessage,
   res: ServerResponse,
-  t: { store: Store; budgetJourUsd: number },
+  t: { store: Store; budgetJourUsd: number; horaires?: Record<string, string> },
   chemin: string,
 ): Promise<void> {
   const url = new URL(req.url ?? "/", "http://hub");
@@ -195,7 +195,12 @@ async function servirTableau(
       return envoyerPage(res, 200, await pageJournal(t.store, q));
     case "/tableau/connaissances":
       return envoyerPage(res, 200, await pageConnaissances(t.store));
-    default:
-      return envoyerPage(res, 404, pageNonConnecte("Page introuvable."));
+    case "/tableau/equipe":
+      return envoyerPage(res, 200, await pageEquipe(t.store));
+    default: {
+      const agent = /^\/tableau\/equipe\/([a-z]+)$/.exec(chemin);
+      const corps = agent ? await pageAgent(t.store, agent[1], t.horaires) : null;
+      return corps ? envoyerPage(res, 200, corps) : envoyerPage(res, 404, pageNonConnecte("Page introuvable."));
+    }
   }
 }

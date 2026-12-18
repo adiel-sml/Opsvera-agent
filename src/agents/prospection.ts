@@ -195,5 +195,5 @@ export function prospection(modele: string, effort: Effort, c: CampagneProspecti
     },
     { type: "web_fetch_20260318", name: "web_fetch", max_uses: recherches, max_content_tokens: 8000 },
   ];
-  return { nom: "commercial", modele, effort, system: SYSTEM_PROSPECTION, outils: outilsCampagne(c), outilsServeur };
+  return { nom: "commercial", poste: "prospection", modele, effort, system: SYSTEM_PROSPECTION, outils: outilsCampagne(c), outilsServeur };
 }

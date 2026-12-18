@@ -116,7 +116,17 @@ async function main() {
   const serveur = creerServeurHttp({
     secret: cfg.HUB_SECRET,
     recevoirContact,
-    tableau: { store, budgetJourUsd: cfg.BUDGET_JOUR_USD },
+    tableau: {
+      store,
+      budgetJourUsd: cfg.BUDGET_JOUR_USD,
+      horaires: {
+        directeur: `À chaque message sur Telegram, et le ${nomJour(cfg.JOUR_BILAN)} à ${cfg.HEURE_BILAN} h pour le bilan`,
+        prospection: `${cfg.JOURS_PROSPECTION.map(nomJour).join(", ")} à ${cfg.HEURE_PROSPECTION} h, ou avec /prospection`,
+        scripts: `Chaque jour à ${cfg.HEURE_SCRIPTS} h, ou avec /scripts`,
+        marketing: `Le ${nomJour(cfg.JOUR_IDEES)} à ${cfg.HEURE_IDEES} h, ou avec /idees`,
+        finance: `Chaque jour à ${cfg.HEURE_BRIEF} h, ou avec /brief`,
+      },
+    },
     ...(secret ? { desinscription: { store, secret } } : {}),
   });
   await new Promise<void>((ok) => serveur.listen(cfg.PORT, ok));
@@ -192,3 +202,7 @@ main().catch((e) => {
   console.error(e instanceof Error ? e.message : e);
   process.exit(1);
 });
+
+function nomJour(j: number): string {
+  return ["lundi", "mardi", "mercredi", "jeudi", "vendredi", "samedi", "dimanche"][j - 1] ?? `jour ${j}`;
+}

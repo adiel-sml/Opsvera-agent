@@ -78,7 +78,7 @@ export function creerProspection(p: {
       candidats = trouves.filter((e) => !connus.has(e.siren)).slice(0, r.nombre * CANDIDATS_PAR_EMAIL);
     } catch (e) {
       const message = e instanceof Error ? e.message : String(e);
-      await p.store.journaliser({ agent: "commercial", type: "erreur", contenu: { prospection: true, erreur: message } });
+      await p.store.journaliser({ agent: "prospection", type: "erreur", contenu: { prospection: true, erreur: message } });
       return `🔎 Prospection : la base Sirene n'a pas répondu (${message}). Je réessaie demain.`;
     }
     if (!candidats.length) return "🔎 Prospection : aucune nouvelle entreprise du bâtiment à étudier aujourd'hui.";
@@ -106,7 +106,7 @@ export function creerProspection(p: {
       cout = res.coutUsd;
     } catch (e) {
       const message = e instanceof Error ? e.message : String(e);
-      await p.store.journaliser({ agent: "commercial", type: "erreur", contenu: { prospection: true, erreur: message } });
+      await p.store.journaliser({ agent: "prospection", type: "erreur", contenu: { prospection: true, erreur: message } });
       mot = `L'agent de prospection a rencontré une erreur (${message}).`;
     }
     const n = campagne.proposes.length;
