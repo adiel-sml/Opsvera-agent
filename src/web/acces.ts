@@ -60,7 +60,7 @@ export function lireCookie(entete: string | undefined, nom: string): string | un
 }
 
 export function cookieSession(jeton: string): string {
-  return `${NOM_COOKIE}=${jeton}; Path=/; HttpOnly; Secure; SameSite=Strict; Max-Age=${DUREE_SESSION_MS / 1000}`;
+  return `${NOM_COOKIE}=${jeton}; Path=/; HttpOnly; Secure; SameSite=Lax; Max-Age=${DUREE_SESSION_MS / 1000}`;
 }
 
-export const COOKIE_EFFACE = `${NOM_COOKIE}=; Path=/; HttpOnly; Secure; SameSite=Strict; Max-Age=0`;
+export const COOKIE_EFFACE = `${NOM_COOKIE}=; Path=/; HttpOnly; Secure; SameSite=Lax; Max-Age=0`;

@@ -86,10 +86,10 @@ test("tableau : sans session, rien n'est visible ; le lien du bot ouvre une sess
       headers: { "content-type": "application/x-www-form-urlencoded" }, body: `jeton=${lien}`,
     });
     const r = await entrer();
-    assert.equal(r.status, 303);
-    assert.equal(r.headers.get("location"), "/tableau");
+    assert.equal(r.status, 200);
+    assert.match(await r.text(), /url=\/tableau/);
     const cookie = r.headers.get("set-cookie")!;
-    assert.match(cookie, /^hub_session=[^;]+; Path=\/; HttpOnly; Secure; SameSite=Strict; Max-Age=2592000$/);
+    assert.match(cookie, /^hub_session=[^;]+; Path=\/; HttpOnly; Secure; SameSite=Lax; Max-Age=2592000$/);
     assert.equal((await entrer()).status, 403, "le lien ne sert qu'une fois");
 
     const avec = (p: string) => fetch(url + p, { headers: { cookie: cookie.split(";")[0] } });
