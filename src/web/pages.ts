@@ -83,7 +83,7 @@ export interface Poste {
 export const POSTES: Poste[] = [
   { id: "directeur", nom: "Directeur", pole: "Direction", journal: "directeur",
     role: "Ton bras droit sur Telegram : il répond à tes demandes, crée les tâches, retient tes notes et écrit les priorités du bilan du vendredi." },
-  { id: "rapporteur", nom: "Rapporteur d'affaires", pole: "Direction", journal: "rapporteur", bientot: true,
+  { id: "rapporteur", nom: "Rapporteur d'affaires", pole: "Direction", journal: "rapporteur", sources: ["rapporteur"],
     role: "Chaque fin de semaine : les jeux, les fonctionnalités et les marchés que les gens recherchent, avec les preuves." },
   { id: "commercial", nom: "Réponses au site", pole: "Commercial", journal: "commercial", sources: ["formulaire"], actions: ["envoyer_email"],
     role: "Lit chaque message du formulaire d'opsvera.fr, te le résume et prépare une réponse à valider." },
@@ -670,6 +670,12 @@ function resultatsPoste(p: Poste, d: DonneesEquipe, lignes: LigneJournal[], main
       ];
     case "marketing":
       return [["Idées proposées", n(taches.length)], ["Publiées", n(publiees)]];
+    case "rapporteur":
+      return [
+        ["Affaires rapportées", n(taches.length)],
+        ["Retenues", n(taches.filter((t) => t.statut === "en_cours" || t.statut === "terminee").length)],
+        ["Écartées", n(taches.filter((t) => t.statut === "annulee").length)],
+      ];
     case "seo":
       return [["Actions proposées", n(taches.length)], ["Faites", n(publiees)], ["Écartées", n(taches.filter((t) => t.statut === "annulee").length)]];
     case "finance":
@@ -684,6 +690,7 @@ function resultatsPoste(p: Poste, d: DonneesEquipe, lignes: LigneJournal[], main
 const NOTE_ARGENT: Record<string, string> = {
   commercial: "Les ventes ne sont pas encore reliées à un agent : l'argent encaissé est dans le brief du matin et le bilan du vendredi.",
   prospection: "Quand un artisan répond ou s'abonne, dis-le au Directeur : il le note. Les ventes ne sont pas encore reliées automatiquement.",
+  rapporteur: "Une affaire rapporte quand tu la fais : dis au Directeur « je retiens #12 » puis « faite #12 », et ce qu'elle a donné.",
   seo: "L'effet sur Google se voit en semaines. Pour mesurer les visites venues de Google, il faudra relier la Search Console (plus tard).",
   scripts: "Note tes vues au bot (« publiée #12, 3 400 vues ») : c'est ce qui mesure ce que rapporte cet agent.",
   commentaires: "Note tes vues au bot (« publiée #12, 3 400 vues ») : c'est ce qui mesure ce que rapporte cet agent.",
@@ -718,6 +725,7 @@ const HORAIRES_DEFAUT: Record<string, string> = {
   commercial: "À chaque message du formulaire du site",
   prospection: "Le vendredi à 17 h, ou avec /prospection",
   seo: "Le mercredi à 11 h, ou avec /seo",
+  rapporteur: "Le samedi à 10 h, ou avec /affaires",
   scripts: "Chaque jour à 9 h, ou avec /scripts",
   commentaires: "Quand tu envoies un commentaire (/commentaire ou capture d'écran)",
   marketing: "Le lundi à 9 h, ou avec /idees",

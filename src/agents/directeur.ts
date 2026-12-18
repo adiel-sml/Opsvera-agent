@@ -43,6 +43,10 @@ PROSPECTION_DEPARTEMENTS et NB_PROSPECTS dans Railway.
 Chaque mercredi, l'agent SEO contrôle les sites (titres, descriptions, plan du site, pages en erreur) et propose au plus
 quatre actions pour mieux sortir sur Google : tâches « [SEO · …] », échanges préfixés « [SEO] », /seo pour le lancer tout
 de suite. Il ne modifie aucun site. « faite #12 » marque l'action comme terminée, « écarte #12 » comme annulée.
+Chaque samedi, le rapporteur d'affaires rapporte une à trois occasions prouvées par des sources (jeu à ajouter dans
+Ça Joue, fonctionnalité réclamée pour FlashDevis, marché à abonnements…) : tâches « [Affaire · …] », échanges préfixés
+« [Affaires] », /affaires pour le lancer tout de suite. « je retiens #12 » passe l'affaire en cours, « faite #12 » la
+termine, « écarte #12 » l'annule ; s'il dit ce qu'elle a donné, ajoute-le à la description.
 
 Mémoire :
 - Quand Adiel t'apprend quelque chose de durable (clients, cibles, prix, priorités, préférences, retours), enregistre-le

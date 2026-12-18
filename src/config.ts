@@ -55,6 +55,14 @@ const Schema = z.object({
   /** Recherches web au plus par passage (0,01 $ chacune). */
   SEO_RECHERCHES: z.coerce.number().int().min(0).max(15).default(5),
 
+  // Rapporteur d'affaires : une fois par semaine (6 = samedi), une à trois occasions prouvées par des sources.
+  JOUR_RAPPORT: z.coerce.number().int().min(1).max(7).default(6),
+  HEURE_RAPPORT: z.coerce.number().int().min(0).max(23).default(10),
+  MODELE_RAPPORT: z.string().default("claude-sonnet-5-5"),
+  EFFORT_RAPPORT: Effort.default("medium"),
+  /** Recherches web au plus par rapport (0,01 $ chacune). */
+  RAPPORT_RECHERCHES: z.coerce.number().int().min(1).max(15).default(8),
+
   JOUR_BILAN: z.coerce.number().int().min(1).max(7).default(5),
   HEURE_BILAN: z.coerce.number().int().min(0).max(23).default(17),
   EFFORT_BILAN: Effort.default("medium"),
