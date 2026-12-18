@@ -21,6 +21,7 @@
   "homepage": "https://github.com/adiel-sml/opsvera-agent#readme",
   "dependencies": {
     "@anthropic-ai/sdk": "^1.22.0",
+    "@fontsource-variable/inter": "^5.3.2",
     "pg": "^8.23.1",
     "zod": "^4.6.7"
   },

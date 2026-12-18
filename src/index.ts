@@ -7,7 +7,7 @@ import { creerBrief } from "./brief.js";
 import { Bot, ecouter } from "./canaux/bot.js";
 import { creerServeurHttp } from "./canaux/http.js";
 import { TelegramHttp } from "./canaux/telegram.js";
-import { lireConfig } from "./config.js";
+import { lireConfig, urlPublique } from "./config.js";
 import { PgStore } from "./db/store.js";
 import { actionEnvoyerEmail } from "./executeur.js";
 import { creerGestionnaire, creerTraitementContact } from "./hub.js";
@@ -16,6 +16,7 @@ import { demarrerPlanificateur, tacheNettoyage } from "./planificateur.js";
 import { GitHubLecture } from "./github.js";
 import { creerIdeesSemaine } from "./semaine.js";
 import { creerVeille, resumeVeille } from "./veille.js";
+import { creerLien } from "./web/acces.js";
 import { StripeLecture } from "./stripe.js";
 
 async function main() {
@@ -69,8 +70,10 @@ async function main() {
       return `Mise à jour impossible : ${e instanceof Error ? e.message : String(e)}`;
     }
   };
+  const adresse = urlPublique(cfg);
+  const lienTableau = adresse ? async () => `${adresse}/connexion?jeton=${await creerLien(store)}` : undefined;
   bot = new Bot({
-    api, store, actions, gererDemande, brief, idees, actualiser,
+    api, store, actions, gererDemande, brief, idees, actualiser, lienTableau,
     proprietaireFixe: cfg.TELEGRAM_PROPRIETAIRE_ID, budgetJourUsd: cfg.BUDGET_JOUR_USD,
   });
 
@@ -82,7 +85,11 @@ async function main() {
     notifierApprobation: (id) => bot.notifierApprobation(id),
     prevenir: (texte) => bot.prevenir(texte),
   });
-  const serveur = creerServeurHttp({ secret: cfg.HUB_SECRET, recevoirContact });
+  const serveur = creerServeurHttp({
+    secret: cfg.HUB_SECRET,
+    recevoirContact,
+    tableau: { store, budgetJourUsd: cfg.BUDGET_JOUR_USD },
+  });
   await new Promise<void>((ok) => serveur.listen(cfg.PORT, ok));
 
   const arret = new AbortController();

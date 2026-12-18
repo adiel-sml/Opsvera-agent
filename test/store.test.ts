@@ -61,6 +61,35 @@ function contrat(nom: string, fabrique: () => Promise<Store>) {
       assert.equal(await s.getParametre<number>("p"), 43);
     });
 
+    test("tableau : journal filtré, dépense par jour, propositions, paramètres expirés", async () => {
+      const s = await fabrique();
+      await s.journaliser({ agent: "directeur", type: "appel_ia", cout_usd: 0.25, contenu: { modele: "m" } });
+      await s.journaliser({ agent: "finance", type: "appel_ia", cout_usd: 0.05 });
+      await s.journaliser({ agent: "directeur", type: "erreur", contenu: { erreur: "x" } });
+      const tout = await s.listerJournal();
+      assert.deepEqual(tout.map((l) => l.type), ["erreur", "appel_ia", "appel_ia"]);
+      assert.equal(typeof tout[0].id, "number");
+      assert.deepEqual((await s.listerJournal({ agent: "directeur", type: "appel_ia" })).map((l) => l.cout_usd), [0.25]);
+      assert.equal((await s.listerJournal({ limite: 1 })).length, 1);
+      const couts = await s.coutsParJour(new Date(Date.now() - 86_400_000));
+      assert.deepEqual(couts.map((c) => [c.agent, Math.round(c.cout * 100)]), [["directeur", 25], ["finance", 5]]);
+      assert.match(couts[0].jour, /^\d{4}-\d{2}-\d{2}$/);
+
+      await s.creerApprobation({ agent: "commercial", type_action: "envoyer_email", contenu: { a: 1 } });
+      await s.creerApprobation({ agent: "commercial", type_action: "envoyer_email", contenu: { a: 2 } });
+      assert.deepEqual((await s.dernieresApprobations(5)).map((a) => (a.contenu as { a: number }).a), [2, 1]);
+
+      await s.setParametre("acces:lien:1", { expire: 1000 });
+      await s.setParametre("acces:lien:2", { expire: 5000 });
+      await s.setParametre("autre", { expire: 1000 });
+      assert.equal(await s.supprimerParametresExpires("acces:", 2000), 1);
+      assert.equal(await s.getParametre("acces:lien:1"), null);
+      assert.deepEqual(await s.getParametre("acces:lien:2"), { expire: 5000 });
+      assert.deepEqual(await s.getParametre("autre"), { expire: 1000 });
+      await s.supprimerParametre("autre");
+      assert.equal(await s.getParametre("autre"), null);
+    });
+
     test("purge : rien avant la limite, tout après sauf notes et propositions en attente", async () => {
       const s = await fabrique();
       const t = await s.creerTache({ titre: "Message", source: "formulaire" });

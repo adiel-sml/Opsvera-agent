@@ -62,6 +62,8 @@ export function tacheNettoyage(store: Store, journal: Pick<Console, "log"> = con
     async executer(maintenant) {
       const limite = new Date(maintenant);
       limite.setFullYear(limite.getFullYear() - DUREE_CONSERVATION_ANS);
+      // Liens et sessions du tableau de bord expirés.
+      await store.supprimerParametresExpires("acces:", maintenant.getTime());
       const n = await store.purger(limite);
       const total = n.taches + n.journal + n.approbations + n.echanges;
       if (total > 0) {

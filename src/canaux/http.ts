@@ -1,9 +1,16 @@
 // Petite adresse web du hub : reçoit les messages du formulaire de contact du site opsvera.fr.
 // Seul le site, qui connaît HUB_SECRET, peut y déposer un message.
 import { createHash, timingSafeEqual } from "node:crypto";
+import { readFile } from "node:fs/promises";
+import { createRequire } from "node:module";
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from "node:http";
 import { z } from "zod";
+import type { Store } from "../db/store.js";
 import type { Contact } from "../hub.js";
+import { COOKIE_EFFACE, cookieSession, fermerSession, lireCookie, NOM_COOKIE, sessionValide, utiliserLien } from "../web/acces.js";
+import {
+  CHEMIN_POLICE, pageApercu, pageConnaissances, pageConnexion, pageJournal, pageNonConnecte, pagePropositions, pageTaches,
+} from "../web/pages.js";
 
 const TAILLE_MAX = 20_000;
 
@@ -27,6 +34,21 @@ function repondre(res: ServerResponse, statut: number, corps: unknown): void {
   res.end(JSON.stringify(corps));
 }
 
+// Aucun script autorisé : même un texte mal échappé ne pourrait rien exécuter.
+const ENTETES_PAGE = {
+  "content-type": "text/html; charset=utf-8",
+  "cache-control": "no-store",
+  "content-security-policy": "default-src 'none'; style-src 'unsafe-inline'; font-src 'self'; img-src data:; form-action 'self'; frame-ancestors 'none'; base-uri 'none'",
+  "x-content-type-options": "nosniff",
+  "referrer-policy": "no-referrer",
+  "x-robots-tag": "noindex, nofollow",
+};
+
+function envoyerPage(res: ServerResponse, statut: number, corps: string, entetes: Record<string, string> = {}): void {
+  res.writeHead(statut, { ...ENTETES_PAGE, ...entetes });
+  res.end(corps);
+}
+
 function lireCorps(req: IncomingMessage): Promise<string | null> {
   return new Promise((ok, ko) => {
     let taille = 0;
@@ -46,6 +68,8 @@ export function creerServeurHttp(p: {
   /** Absent : l'entrée du formulaire est fermée (503). */
   secret?: string;
   recevoirContact: (c: Contact) => Promise<void>;
+  /** Tableau de bord (lecture seule), ouvert par un lien envoyé par le bot. */
+  tableau?: { store: Store; budgetJourUsd: number };
   journal?: Pick<Console, "error">;
 }): Server {
   const journal = p.journal ?? console;
@@ -53,6 +77,9 @@ export function creerServeurHttp(p: {
     try {
       const chemin = new URL(req.url ?? "/", "http://hub").pathname;
       if (req.method === "GET" && chemin === "/sante") return repondre(res, 200, { ok: true });
+      if (p.tableau && (chemin === "/connexion" || chemin === "/deconnexion" || chemin === "/tableau" || chemin.startsWith("/tableau/"))) {
+        return await servirTableau(req, res, p.tableau, chemin);
+      }
       if (chemin !== "/entrees/contact") return repondre(res, 404, { erreur: "introuvable" });
       if (req.method !== "POST") return repondre(res, 405, { erreur: "méthode non permise" });
       if (!p.secret) return repondre(res, 503, { erreur: "entrée fermée" });
@@ -80,4 +107,63 @@ export function creerServeurHttp(p: {
       if (!res.headersSent) repondre(res, 500, { erreur: "erreur interne" });
     }
   });
+}
+
+let police: Promise<Buffer | null> | undefined;
+function lirePolice(): Promise<Buffer | null> {
+  police ??= readFile(createRequire(import.meta.url).resolve("@fontsource-variable/inter/files/inter-latin-wght-normal.woff2")).catch(() => null);
+  return police;
+}
+
+async function servirTableau(
+  req: IncomingMessage,
+  res: ServerResponse,
+  t: { store: Store; budgetJourUsd: number },
+  chemin: string,
+): Promise<void> {
+  const url = new URL(req.url ?? "/", "http://hub");
+  const cookie = lireCookie(req.headers.cookie, NOM_COOKIE);
+
+  // Le lien du bot mène à une page avec un bouton : un aperçu de lien qui ferait un GET ne « consomme » pas le lien.
+  if (chemin === "/connexion" && req.method === "GET") {
+    return envoyerPage(res, 200, pageConnexion(url.searchParams.get("jeton") ?? ""));
+  }
+  if (chemin === "/connexion" && req.method === "POST") {
+    const corps = await lireCorps(req);
+    const jeton = new URLSearchParams(corps ?? "").get("jeton") ?? "";
+    const session = await utiliserLien(t.store, jeton);
+    if (!session) return envoyerPage(res, 403, pageNonConnecte("Ce lien a expiré ou a déjà servi. Envoie /tableau au bot pour en recevoir un nouveau."));
+    res.writeHead(303, { location: "/tableau", "set-cookie": cookieSession(session), "cache-control": "no-store" });
+    return void res.end();
+  }
+  if (chemin === "/deconnexion" && req.method === "POST") {
+    await fermerSession(t.store, cookie);
+    res.writeHead(303, { location: "/tableau", "set-cookie": COOKIE_EFFACE, "cache-control": "no-store" });
+    return void res.end();
+  }
+  // La police Inter (celle du site opsvera.fr) : publique, servie sans session pour la page de connexion aussi.
+  if (chemin === CHEMIN_POLICE && req.method === "GET") {
+    const police = await lirePolice();
+    if (!police) return envoyerPage(res, 404, pageNonConnecte("Introuvable."));
+    res.writeHead(200, { "content-type": "font/woff2", "cache-control": "public, max-age=31536000, immutable", "x-content-type-options": "nosniff" });
+    return void res.end(police);
+  }
+  if (req.method !== "GET") return envoyerPage(res, 405, pageNonConnecte("Méthode non permise."));
+  if (!(await sessionValide(t.store, cookie))) return envoyerPage(res, 401, pageNonConnecte());
+
+  const q = url.searchParams;
+  switch (chemin) {
+    case "/tableau":
+      return envoyerPage(res, 200, await pageApercu(t.store, t.budgetJourUsd));
+    case "/tableau/taches":
+      return envoyerPage(res, 200, await pageTaches(t.store, q));
+    case "/tableau/propositions":
+      return envoyerPage(res, 200, await pagePropositions(t.store));
+    case "/tableau/journal":
+      return envoyerPage(res, 200, await pageJournal(t.store, q));
+    case "/tableau/connaissances":
+      return envoyerPage(res, 200, await pageConnaissances(t.store));
+    default:
+      return envoyerPage(res, 404, pageNonConnecte("Page introuvable."));
+  }
 }

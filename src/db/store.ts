@@ -43,6 +43,23 @@ export interface EntreeJournal {
   cout_usd?: number;
 }
 
+export interface LigneJournal {
+  id: number;
+  tache_id: number | null;
+  agent: string;
+  type: TypeJournal;
+  contenu: unknown;
+  cout_usd: number;
+  cree_le: Date;
+}
+
+export interface CoutJour {
+  /** AAAA-MM-JJ, heure de Paris. */
+  jour: string;
+  agent: string;
+  cout: number;
+}
+
 export interface Echange {
   role: "adiel" | "directeur";
   texte: string;
@@ -90,6 +107,16 @@ export interface Store {
 
   getParametre<T>(cle: string): Promise<T | null>;
   setParametre(cle: string, valeur: unknown): Promise<void>;
+
+  /** Lignes du journal, les plus récentes d'abord. */
+  listerJournal(filtre?: { agent?: string; type?: TypeJournal; limite?: number }): Promise<LigneJournal[]>;
+  /** Dépense IA par jour (heure de Paris) et par agent, depuis `depuis`. */
+  coutsParJour(depuis: Date): Promise<CoutJour[]>;
+  /** Toutes les propositions, les plus récentes d'abord. */
+  dernieresApprobations(limite: number): Promise<Approbation[]>;
+  supprimerParametre(cle: string): Promise<void>;
+  /** Supprime les paramètres dont la clé commence par `prefixe` et dont `valeur.expire` (ms) est passé. Renvoie leur nombre. */
+  supprimerParametresExpires(prefixe: string, maintenant: number): Promise<number>;
 
   /**
    * Efface ce qui est plus ancien que `avant` : journal, échanges, tâches sans activité depuis,
@@ -248,6 +275,41 @@ export class PgStore implements Store {
     );
   }
 
+  async listerJournal(filtre: { agent?: string; type?: TypeJournal; limite?: number } = {}) {
+    const lignes = await this.tous<LigneJournal & { id: string; cout_usd: string }>(
+      `SELECT * FROM journal WHERE ($1::text IS NULL OR agent = $1) AND ($2::text IS NULL OR type = $2)
+       ORDER BY id DESC LIMIT $3`,
+      [filtre.agent ?? null, filtre.type ?? null, filtre.limite ?? 100],
+    );
+    return lignes.map((l) => ({ ...l, id: Number(l.id), cout_usd: Number(l.cout_usd) }));
+  }
+
+  async coutsParJour(depuis: Date) {
+    const lignes = await this.tous<{ jour: string; agent: string; cout: string }>(
+      `SELECT to_char(cree_le AT TIME ZONE 'Europe/Paris', 'YYYY-MM-DD') AS jour, agent, SUM(cout_usd) AS cout
+       FROM journal WHERE cree_le >= $1 AND cout_usd > 0 GROUP BY 1, 2 ORDER BY 1, 2`,
+      [depuis],
+    );
+    return lignes.map((l) => ({ jour: l.jour, agent: l.agent, cout: Number(l.cout) }));
+  }
+
+  async dernieresApprobations(limite: number) {
+    return this.tous<Approbation>(`SELECT * FROM approbations ORDER BY id DESC LIMIT $1`, [limite]);
+  }
+
+  async supprimerParametre(cle: string) {
+    await this.pool.query(`DELETE FROM parametres WHERE cle = $1`, [cle]);
+  }
+
+  async supprimerParametresExpires(prefixe: string, maintenant: number) {
+    const r = await this.pool.query(
+      `DELETE FROM parametres WHERE starts_with(cle, $1) AND jsonb_typeof(valeur->'expire') = 'number'
+       AND (valeur->>'expire')::numeric < $2`,
+      [prefixe, maintenant],
+    );
+    return r.rowCount ?? 0;
+  }
+
   async purger(avant: Date): Promise<Purge> {
     const n = async (sql: string) => (await this.pool.query(sql, [avant])).rowCount ?? 0;
     return {
@@ -387,6 +449,51 @@ export class MemoireStore implements Store {
 
   async setParametre(cle: string, valeur: unknown) {
     this.parametres.set(cle, structuredClone(valeur));
+  }
+
+  async listerJournal(filtre: { agent?: string; type?: TypeJournal; limite?: number } = {}) {
+    return this.journal
+      .map((e, i) => ({ ...e, i }))
+      .filter((e) => (!filtre.agent || e.agent === filtre.agent) && (!filtre.type || e.type === filtre.type))
+      .reverse()
+      .slice(0, filtre.limite ?? 100)
+      .map((e) => ({
+        id: e.i + 1, tache_id: e.tache_id ?? null, agent: e.agent, type: e.type,
+        contenu: e.contenu ?? {}, cout_usd: e.cout_usd ?? 0, cree_le: e.cree_le,
+      }));
+  }
+
+  async coutsParJour(depuis: Date) {
+    const totaux = new Map<string, CoutJour>();
+    for (const e of this.journal) {
+      if (e.cree_le < depuis || !e.cout_usd) continue;
+      const jour = jourParis(e.cree_le);
+      const cle = `${jour}|${e.agent}`;
+      const c = totaux.get(cle) ?? { jour, agent: e.agent, cout: 0 };
+      c.cout += e.cout_usd;
+      totaux.set(cle, c);
+    }
+    return [...totaux.values()].sort((a, b) => a.jour.localeCompare(b.jour) || a.agent.localeCompare(b.agent));
+  }
+
+  async dernieresApprobations(limite: number) {
+    return [...this.approbations].sort((a, b) => b.id - a.id).slice(0, limite).map((a) => ({ ...a }));
+  }
+
+  async supprimerParametre(cle: string) {
+    this.parametres.delete(cle);
+  }
+
+  async supprimerParametresExpires(prefixe: string, maintenant: number) {
+    let n = 0;
+    for (const [cle, v] of this.parametres) {
+      const expire = (v as { expire?: unknown } | null)?.expire;
+      if (cle.startsWith(prefixe) && typeof expire === "number" && expire < maintenant) {
+        this.parametres.delete(cle);
+        n++;
+      }
+    }
+    return n;
   }
 
   async purger(avant: Date): Promise<Purge> {
