@@ -316,10 +316,10 @@ const ONGLETS: [Onglet, string, string, string][] = [
   ["connaissances", "Connaissances", "Savoir", "/tableau/connaissances"],
 ];
 
-function document(titre: string, corps: Html): string {
+function document(titre: string, corps: Html, enTete = ""): string {
   return `<!doctype html><html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="robots" content="noindex,nofollow"><meta name="theme-color" content="#f7f6f3" media="(prefers-color-scheme: light)"><meta name="theme-color" content="#0c0c0e" media="(prefers-color-scheme: dark)">
-<link rel="icon" href="${FAVICON}"><title>${echapper(titre)} · Hub Opsvera</title><style>${CSS}</style></head><body>${corps}</body></html>`;
+<link rel="icon" href="${FAVICON}">${enTete}<title>${echapper(titre)} · Hub Opsvera</title><style>${CSS}</style></head><body>${corps}</body></html>`;
 }
 
 async function page(store: Store, titre: string, corps: Html, onglet: Onglet): Promise<string> {
@@ -347,7 +347,17 @@ export function pageConnexion(jeton: string): string {
 <p>Tout ce que fait ton équipe d'agents, en un coup d'œil.</p>
 <form method="post" action="/connexion"><input type="hidden" name="jeton" value="${jeton}">
 <button class="btn">Entrer ${icone("fleche")}</button></form>
-<p class="discret">Ce lien ne sert qu'une fois et expire 10 minutes après son envoi.</p></div></main>`);
+<p class="discret">Ce lien ne sert qu'une fois et expire 10 minutes après son envoi.</p>
+<p class="discret">Tu préfères Safari ? Ouvre d'abord cette page dans Safari (menu du navigateur de Telegram), puis touche « Entrer » là-bas.</p></div></main>`);
+}
+
+/** Après « Entrer » : le cookie est posé par cette page, puis on passe au tableau (sans redirection immédiate, plus sûr sur Safari). */
+export function pageConnecte(): string {
+  return document("Connecté", html`<main class="porte"><div class="carte">
+<span class="logo-grand">${brut(LOGO)}</span>
+<span class="eyebrow">Hub Opsvera</span><h1>C'est bon, tu es connecté</h1>
+<p>Tu restes connecté 30 jours sur ce navigateur.</p>
+<a class="btn" href="/tableau">Ouvrir le tableau de bord ${icone("fleche")}</a></div></main>`, '<meta http-equiv="refresh" content="1;url=/tableau">');
 }
 
 export function pageNonConnecte(message = "Pour entrer, envoie /tableau au bot Telegram : il te répond avec un lien personnel."): string {
@@ -356,7 +366,8 @@ export function pageNonConnecte(message = "Pour entrer, envoie /tableau au bot T
 <span class="eyebrow">Hub Opsvera</span><h1>Tableau de bord</h1>
 <p>${message}</p>
 <ol class="etapes"><li>Ouvre ton bot sur Telegram</li><li>Envoie <code>/tableau</code></li><li>Touche le lien reçu, puis « Entrer »</li></ol>
-<p class="discret">Une fois entré, tu restes connecté 30 jours sur cet appareil.</p></div></main>`);
+<p class="discret">Une fois entré, tu restes connecté 30 jours sur ce navigateur. Le navigateur intégré de Telegram et Safari
+ne partagent pas la connexion : touche « Entrer » dans celui où tu veux rester.</p></div></main>`);
 }
 
 // ---------------------------------------------------------------- Aperçu

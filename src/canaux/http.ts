@@ -9,7 +9,7 @@ import type { Store } from "../db/store.js";
 import type { Contact } from "../hub.js";
 import { COOKIE_EFFACE, cookieSession, fermerSession, lireCookie, NOM_COOKIE, sessionValide, utiliserLien } from "../web/acces.js";
 import {
-  CHEMIN_POLICE, pageApercu, pageConnaissances, pageConnexion, pageJournal, pageNonConnecte, pagePropositions, pageTaches,
+  CHEMIN_POLICE, pageApercu, pageConnaissances, pageConnecte, pageConnexion, pageJournal, pageNonConnecte, pagePropositions, pageTaches,
 } from "../web/pages.js";
 
 const TAILLE_MAX = 20_000;
@@ -132,9 +132,13 @@ async function servirTableau(
     const corps = await lireCorps(req);
     const jeton = new URLSearchParams(corps ?? "").get("jeton") ?? "";
     const session = await utiliserLien(t.store, jeton);
-    if (!session) return envoyerPage(res, 403, pageNonConnecte("Ce lien a expiré ou a déjà servi. Envoie /tableau au bot pour en recevoir un nouveau."));
-    res.writeHead(303, { location: "/tableau", "set-cookie": cookieSession(session), "cache-control": "no-store" });
-    return void res.end();
+    if (!session) {
+      return envoyerPage(res, 403, pageNonConnecte(
+        "Ce lien a déjà servi ou a expiré. Si tu as déjà touché « Entrer » dans Telegram, c'est là que tu es connecté. "
+        + "Pour Safari : envoie /tableau au bot et ouvre le nouveau lien directement dans Safari.",
+      ));
+    }
+    return envoyerPage(res, 200, pageConnecte(), { "set-cookie": cookieSession(session) });
   }
   if (chemin === "/deconnexion" && req.method === "POST") {
     await fermerSession(t.store, cookie);
