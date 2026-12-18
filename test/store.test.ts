@@ -19,6 +19,8 @@ function contrat(nom: string, fabrique: () => Promise<Store>) {
       const enCours = await s.listerTaches({ statut: "en_cours" });
       assert.deepEqual(enCours.map((x) => x.titre), ["A"]);
       assert.deepEqual((await s.listerTaches()).map((x) => x.titre), ["B", "A"]);
+      assert.equal((await s.getTache(t.id))!.statut, "en_cours");
+      assert.equal(await s.getTache(9999), null);
     });
 
     test("approbations : une décision, puis une exécution, jamais deux", async () => {

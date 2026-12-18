@@ -3,6 +3,7 @@
 import { executerAgent, type DefinitionAgent, type Limites } from "./agents/boucle.js";
 import { MARQUE_CONNAISSANCES } from "./agents/connaissances.js";
 import { minuitParis } from "./agents/finance.js";
+import { SOURCE_FACECAM } from "./agents/facecam.js";
 import { SOURCE_MARKETING } from "./agents/marketing.js";
 import { texteBrut } from "./canaux/bot.js";
 import { jourParis, type Store } from "./db/store.js";
@@ -70,7 +71,7 @@ export async function activiteSemaine(store: Store, p: ReturnType<typeof periode
   const reponses = approbations.filter((a) => a.type_action === "envoyer_email" && a.statut === "executee" && a.decide_le && dans(a.decide_le, p.debut, p.fin)).length;
   const aValider = approbations.filter((a) => a.statut === "en_attente").length;
 
-  const autres = taches.filter((t) => t.source !== "formulaire" && t.source !== SOURCE_MARKETING);
+  const autres = taches.filter((t) => t.source !== "formulaire" && t.source !== SOURCE_MARKETING && t.source !== SOURCE_FACECAM);
   const terminees = autres.filter((t) => t.statut === "terminee" && dans(t.maj_le, p.debut, p.fin));
   const creees = autres.filter((t) => dans(t.cree_le, p.debut, p.fin)).length;
   const ouvertes = autres.filter((t) => ["a_faire", "en_cours", "en_attente_validation"].includes(t.statut));
@@ -80,6 +81,11 @@ export async function activiteSemaine(store: Store, p: ReturnType<typeof periode
   const publiees = idees.filter((t) => t.statut === "terminee" && dans(t.maj_le, p.debut, p.fin)).length;
   const ecartees = idees.filter((t) => t.statut === "annulee" && dans(t.maj_le, p.debut, p.fin)).length;
   const enAttenteIdees = idees.filter((t) => t.statut === "a_faire" || t.statut === "en_cours").length;
+
+  const facecam = taches.filter((t) => t.source === SOURCE_FACECAM);
+  const scriptsProposes = facecam.filter((t) => dans(t.cree_le, p.debut, p.fin)).length;
+  const scriptsPublies = facecam.filter((t) => t.statut === "terminee" && dans(t.maj_le, p.debut, p.fin)).length;
+  const scriptsTournes = facecam.filter((t) => t.statut === "en_cours").length;
 
   const couts = await store.coutsParJour(p.debutAvant);
   const jourDebut = jourParis(p.debut);
@@ -96,7 +102,11 @@ export async function activiteSemaine(store: Store, p: ReturnType<typeof periode
       + (aValider ? `\n- ${aValider} proposition${s(aValider)} attend${aValider > 1 ? "ent" : ""} ta validation (/attente)` : ""),
     taches: `- ${terminees.length} terminée${s(terminees.length)} · ${creees} nouvelle${s(creees)} · ${ouvertes.length} encore ouverte${s(ouvertes.length)}`,
     publications: `- ${proposees} idée${s(proposees)} proposée${s(proposees)} · ${publiees} publiée${s(publiees)} · ${ecartees} écartée${s(ecartees)}`
-      + (enAttenteIdees ? ` · ${enAttenteIdees} en attente de ton choix` : ""),
+      + (enAttenteIdees ? ` · ${enAttenteIdees} en attente de ton choix` : "")
+      + (scriptsProposes || scriptsPublies || scriptsTournes
+        ? `\n- Scripts facecam : ${scriptsProposes} proposé${s(scriptsProposes)} · ${scriptsPublies} publié${s(scriptsPublies)}`
+          + (scriptsTournes ? ` · ${scriptsTournes} tourné${s(scriptsTournes)}, pas encore publié${s(scriptsTournes)}` : "")
+        : ""),
     ia: `- ${dollars(ia)} dépensés · semaine d'avant : ${dollars(iaAvant)}`
       + (parAgent.size ? `\n- ${[...parAgent].sort((a, b) => b[1] - a[1]).map(([a, v]) => `${NOMS[a] ?? a} ${dollars(v)}`).join(", ")}` : "")
       + (erreurs ? `\n- ${erreurs} erreur${s(erreurs)} cette semaine (voir le journal du tableau de bord)` : ""),

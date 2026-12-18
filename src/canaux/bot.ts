@@ -12,6 +12,7 @@ Commandes :
 /taches : les tâches en cours
 /attente : les actions qui attendent ta validation
 /brief : le brief du matin, tout de suite
+/scripts : les scripts facecam Ça Joue du jour, tout de suite
 /idees : des idées de publications, tout de suite
 /bilan : le bilan de la semaine, tout de suite
 /tableau : un lien pour ouvrir le tableau de bord
@@ -29,6 +30,8 @@ export interface DependancesBot {
   brief?: () => Promise<string>;
   /** Prépare les idées de publications (agent Marketing) : un message par idée. */
   idees?: () => Promise<string[]>;
+  /** Prépare les scripts facecam du jour : un message par script. */
+  scripts?: () => Promise<string[]>;
   /** Prépare le bilan de la semaine (chiffres + priorités du Directeur). */
   bilan?: () => Promise<string>;
   /** Relit le code des applis (veille) et renvoie le compte rendu. */
@@ -139,6 +142,15 @@ export class Bot {
       }
       await this.d.api.ecrit(m.chat.id);
       await this.d.api.envoyer(m.chat.id, await this.d.bilan());
+      return;
+    }
+    if (texte.startsWith("/scripts")) {
+      if (!this.d.scripts) {
+        await this.d.api.envoyer(m.chat.id, "Les scripts facecam ne sont pas encore en service.");
+        return;
+      }
+      await this.d.api.ecrit(m.chat.id);
+      for (const t of await this.d.scripts()) await this.d.api.envoyer(m.chat.id, t);
       return;
     }
     if (texte.startsWith("/idees") || texte.startsWith("/idées")) {

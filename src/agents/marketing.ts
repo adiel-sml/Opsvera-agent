@@ -23,7 +23,10 @@ idées déjà proposées : ne les répète pas, varie les jeux, les angles et le
 Ce que tu fais :
 - Propose 3 à 5 publications, chacune avec l'outil proposer_publication, puis termine par un message court à Adiel :
   le fil rouge de la semaine et laquelle faire en premier, en une ou deux phrases.
-- Priorité à Ça Joue (TikTok / Shorts, Instagram), puis FlashDevis (artisans : LinkedIn, Facebook), parfois Opsvera
+- Les scripts TikTok facecam de Ça Joue sont écrits chaque jour par un autre agent : ne propose pas de vidéo
+  TikTok / Shorts face caméra pour Ça Joue. Propose plutôt des formats différents (carrousel ou Reel Instagram sans
+  facecam, post, story) et les autres applis.
+- Priorité à Ça Joue (Instagram), puis FlashDevis (artisans : LinkedIn, Facebook), parfois Opsvera
   (création d'applis sur mesure : LinkedIn) ou SplitEase. GoWithMe est en préparation : n'en parle jamais.
 - Tiens compte de la période (fêtes, saison, rentrée, vacances, Saint-Valentin…) quand c'est pertinent.
 

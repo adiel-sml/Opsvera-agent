@@ -440,7 +440,7 @@ ${erreurs.length ? html`<div class="liste">${erreurs.map((l) => ligneJournal(l, 
 
 function carteTache(t: Tache, maintenant: Date): Html {
   return html`<article class="fiche"><h3><span class="num">#${t.id}</span> ${t.titre}</h3>
-<div class="pied">${statut(STATUTS_TACHE[t.statut] ?? t.statut, TON[t.statut])}${tag(nomAgent(t.agent))}${t.source === "formulaire" ? tag("Formulaire du site") : ""}${t.source === "marketing" ? tag("Idée de publication") : ""}
+<div class="pied">${statut(STATUTS_TACHE[t.statut] ?? t.statut, TON[t.statut])}${tag(nomAgent(t.agent))}${t.source === "formulaire" ? tag("Formulaire du site") : ""}${t.source === "marketing" ? tag("Idée de publication") : ""}${t.source === "facecam" ? tag("Script facecam") : ""}
 <span>Mise à jour ${depuis(t.maj_le, maintenant)}</span></div>
 ${t.description ? html`<details class="plus"><summary>Voir le détail ${icone("bas")}</summary><div class="texte">${t.description}</div></details>` : ""}</article>`;
 }
@@ -468,7 +468,8 @@ export async function pageTaches(store: Store, q: URLSearchParams, maintenant = 
     html`<a href="${lien(f, agent, source)}"${actuel(f === filtre)}>${majuscule(f)}<span class="n">${compte[f]}</span></a>`)}</div>
 <div class="puces"><span class="lib">Agent</span><a href="${lien(filtre, null, source)}"${actuel(!agent)}>Tous</a>${["directeur", "commercial", "finance", "marketing"].map((a) =>
     html`<a href="${lien(filtre, a, source)}"${actuel(a === agent)}>${nomAgent(a)}</a>`)}
-<a href="${lien(filtre, agent, source === "formulaire" ? null : "formulaire")}"${actuel(source === "formulaire")}>Formulaire du site</a></div>
+<a href="${lien(filtre, agent, source === "formulaire" ? null : "formulaire")}"${actuel(source === "formulaire")}>Formulaire du site</a>
+<a href="${lien(filtre, agent, source === "facecam" ? null : "facecam")}"${actuel(source === "facecam")}>Scripts facecam</a></div>
 </div>
 ${taches.length ? html`<div class="pile">${taches.map((t) => carteTache(t, maintenant))}</div>`
     : vide(filtre === "ouvertes" ? "Aucune tâche en cours." : "Aucune tâche ici.", filtre === "ouvertes" ? "Demande quelque chose au Directeur sur Telegram." : "")}`, "taches");
