@@ -10,7 +10,7 @@ import { creerServeurHttp } from "./canaux/http.js";
 import { TelegramHttp } from "./canaux/telegram.js";
 import { lireConfig, urlPublique } from "./config.js";
 import { PgStore } from "./db/store.js";
-import { actionEnvoyerEmail } from "./executeur.js";
+import { actionEnvoyerEmail, actionEnvoyerProspection } from "./executeur.js";
 import { creerGestionnaire, creerTraitementContact } from "./hub.js";
 import { IaClaude } from "./ia.js";
 import { demarrerPlanificateur, tacheNettoyage } from "./planificateur.js";
@@ -22,6 +22,9 @@ import { facecam } from "./agents/facecam.js";
 import { creerVeille, resumeVeille } from "./veille.js";
 import { creerLien } from "./web/acces.js";
 import { StripeLecture } from "./stripe.js";
+import { creerProspection } from "./prospection.js";
+import { SireneLecture } from "./sirene.js";
+import { lienDesinscription } from "./web/desinscription.js";
 
 async function main() {
   const cfg = lireConfig();
@@ -29,12 +32,14 @@ async function main() {
   await store.initialiser();
 
   const api = new TelegramHttp(cfg.TELEGRAM_BOT_TOKEN);
+  const adresse = urlPublique(cfg);
+  const secret = cfg.HUB_SECRET;
+  // Liens de désinscription des e-mails de prospection (signés avec HUB_SECRET).
+  const lienDesinscrire = adresse && secret ? (email: string) => lienDesinscription(adresse, email, secret) : undefined;
+  const configEmail = { brevoApiKey: cfg.BREVO_API_KEY, expediteur: cfg.EMAIL_EXPEDITEUR, expediteurNom: cfg.EMAIL_EXPEDITEUR_NOM };
   const actions = {
-    envoyer_email: actionEnvoyerEmail({
-      brevoApiKey: cfg.BREVO_API_KEY,
-      expediteur: cfg.EMAIL_EXPEDITEUR,
-      expediteurNom: cfg.EMAIL_EXPEDITEUR_NOM,
-    }),
+    envoyer_email: actionEnvoyerEmail(configEmail),
+    envoyer_prospection: actionEnvoyerProspection({ ...configEmail, store, lienDesinscription: lienDesinscrire }),
   };
   const limites = { budgetJourUsd: cfg.BUDGET_JOUR_USD, maxTours: cfg.MAX_TOURS };
 
@@ -81,10 +86,22 @@ async function main() {
       return `Mise à jour impossible : ${e instanceof Error ? e.message : String(e)}`;
     }
   };
-  const adresse = urlPublique(cfg);
+  const prospection = creerProspection({
+    ia,
+    store,
+    sirene: cfg.INSEE_SIRENE_CLE ? new SireneLecture(cfg.INSEE_SIRENE_CLE) : undefined,
+    limites,
+    reglages: {
+      nombre: cfg.NB_PROSPECTS, ageMinJours: cfg.PROSPECTION_AGE_MIN_JOURS, ageMaxJours: cfg.PROSPECTION_AGE_MAX_JOURS,
+      departements: cfg.PROSPECTION_DEPARTEMENTS, modele: cfg.MODELE_PROSPECTION, effort: cfg.EFFORT_PROSPECTION,
+      signature: cfg.SIGNATURE_PROSPECTION,
+    },
+    lienDesinscription: lienDesinscrire,
+    notifierApprobation: (id) => bot.notifierApprobation(id),
+  });
   const lienTableau = adresse ? async () => `${adresse}/connexion?jeton=${await creerLien(store)}` : undefined;
   bot = new Bot({
-    api, store, actions, gererDemande, brief, idees, scripts, commentaire, bilan, actualiser, lienTableau,
+    api, store, actions, gererDemande, brief, idees, scripts, commentaire, prospection, bilan, actualiser, lienTableau,
     proprietaireFixe: cfg.TELEGRAM_PROPRIETAIRE_ID, budgetJourUsd: cfg.BUDGET_JOUR_USD,
   });
 
@@ -99,7 +116,18 @@ async function main() {
   const serveur = creerServeurHttp({
     secret: cfg.HUB_SECRET,
     recevoirContact,
-    tableau: { store, budgetJourUsd: cfg.BUDGET_JOUR_USD },
+    tableau: {
+      store,
+      budgetJourUsd: cfg.BUDGET_JOUR_USD,
+      horaires: {
+        directeur: `À chaque message sur Telegram, et le ${nomJour(cfg.JOUR_BILAN)} à ${cfg.HEURE_BILAN} h pour le bilan`,
+        prospection: `Le ${cfg.JOURS_PROSPECTION.map(nomJour).join(" et le ")} à ${cfg.HEURE_PROSPECTION} h, ou avec /prospection`,
+        scripts: `Chaque jour à ${cfg.HEURE_SCRIPTS} h, ou avec /scripts`,
+        marketing: `Le ${nomJour(cfg.JOUR_IDEES)} à ${cfg.HEURE_IDEES} h, ou avec /idees`,
+        finance: `Chaque jour à ${cfg.HEURE_BRIEF} h, ou avec /brief`,
+      },
+    },
+    ...(secret ? { desinscription: { store, secret } } : {}),
   });
   await new Promise<void>((ok) => serveur.listen(cfg.PORT, ok));
 
@@ -131,6 +159,10 @@ async function main() {
   const JOURS = ["lundi", "mardi", "mercredi", "jeudi", "vendredi", "samedi", "dimanche"];
   console.log(`Idées de publications le ${JOURS[cfg.JOUR_IDEES - 1]} à ${cfg.HEURE_IDEES} h (agent Marketing : ${cfg.MODELE_MARKETING}).`);
   console.log(`${cfg.NB_SCRIPTS} scripts facecam Ça Joue chaque jour à ${cfg.HEURE_SCRIPTS} h (${cfg.MODELE_SCRIPTS}).`);
+  console.log(cfg.INSEE_SIRENE_CLE
+    ? `Prospection FlashDevis : ${cfg.NB_PROSPECTS} e-mail(s) à valider à ${cfg.HEURE_PROSPECTION} h, `
+      + `jours ${cfg.JOURS_PROSPECTION.join(",")} (${cfg.MODELE_PROSPECTION}, ${cfg.PROSPECTION_DEPARTEMENTS.length ? `départements ${cfg.PROSPECTION_DEPARTEMENTS.join(",")}` : "toute la France"}).`
+    : "INSEE_SIRENE_CLE absente : la prospection FlashDevis reste en pause.");
   console.log(`Bilan de la semaine le ${JOURS[cfg.JOUR_BILAN - 1]} à ${cfg.HEURE_BILAN} h (Directeur : ${cfg.MODELE_DIRECTEUR}).`);
   if (!cfg.BREVO_API_KEY) console.log("BREVO_API_KEY absente : les e-mails validés ne pourront pas partir.");
 
@@ -149,6 +181,10 @@ async function main() {
       },
       { nom: "brief", heure: cfg.HEURE_BRIEF, executer: async (m) => bot.prevenir(await brief(m)) },
       { nom: "scripts", heure: cfg.HEURE_SCRIPTS, executer: async (m) => bot.prevenirTous(await scripts(m)) },
+      {
+        nom: "prospection", heure: cfg.HEURE_PROSPECTION, jours: cfg.JOURS_PROSPECTION,
+        executer: async (m) => { if (cfg.INSEE_SIRENE_CLE) await bot.prevenir(await prospection(m)); },
+      },
       { nom: "bilan", heure: cfg.HEURE_BILAN, jours: [cfg.JOUR_BILAN], executer: async (m) => bot.prevenir(await bilan(m)) },
       { nom: "idees", heure: cfg.HEURE_IDEES, jours: [cfg.JOUR_IDEES], executer: async (m) => bot.prevenirTous(await idees(m)) },
     ],
@@ -166,3 +202,7 @@ main().catch((e) => {
   console.error(e instanceof Error ? e.message : e);
   process.exit(1);
 });
+
+function nomJour(j: number): string {
+  return ["lundi", "mardi", "mercredi", "jeudi", "vendredi", "samedi", "dimanche"][j - 1] ?? `jour ${j}`;
+}

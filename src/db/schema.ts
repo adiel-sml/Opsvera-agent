@@ -58,6 +58,24 @@ CREATE TABLE IF NOT EXISTS connaissances (
   maj_le  TIMESTAMPTZ NOT NULL DEFAULT now()
 );
 
+-- Prospection : chaque entreprise n'est étudiée qu'une fois (contactée, écartée faute d'e-mail public…).
+CREATE TABLE IF NOT EXISTS prospects (
+  siren          TEXT PRIMARY KEY,
+  nom            TEXT NOT NULL,
+  email          TEXT,
+  statut         TEXT NOT NULL CHECK (statut IN ('propose', 'sans_email', 'envoye')),
+  approbation_id INTEGER,
+  details        JSONB NOT NULL DEFAULT '{}'::jsonb,
+  cree_le        TIMESTAMPTZ NOT NULL DEFAULT now(),
+  maj_le         TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+
+-- Adresses qui ont demandé à ne plus recevoir de prospection (gardées même après le nettoyage).
+CREATE TABLE IF NOT EXISTS opposition (
+  email   TEXT PRIMARY KEY,
+  cree_le TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+
 CREATE TABLE IF NOT EXISTS parametres (
   cle    TEXT PRIMARY KEY,
   valeur JSONB NOT NULL

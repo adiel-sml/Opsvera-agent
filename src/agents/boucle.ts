@@ -3,7 +3,7 @@
 import { z } from "zod";
 import { connaissancesActuelles, MARQUE_CONNAISSANCES } from "./connaissances.js";
 import type { NomAgent, Store } from "../db/store.js";
-import { coutUsd, type Effort, type Ia, type MessageParam, type OutilIa, type ResultatOutil } from "../ia.js";
+import { coutUsd, type Effort, type Ia, type MessageParam, type OutilIa, type OutilServeur, type ResultatOutil } from "../ia.js";
 
 export interface ContexteOutil {
   store: Store;
@@ -32,6 +32,10 @@ export interface DefinitionAgent {
   effort: Effort;
   system: string;
   outils: Outil[];
+  /** Poste dans l'organigramme (scripts, prospection…), sous lequel l'agent est journalisé ; par défaut, son nom. */
+  poste?: string;
+  /** Outils exécutés chez Anthropic (recherche web…) : leurs résultats arrivent directement dans la réponse. */
+  outilsServeur?: OutilServeur[];
 }
 
 /** Une image jointe à la demande (par exemple une capture d'écran envoyée sur Telegram), en base64. */
@@ -78,6 +82,7 @@ export async function executerAgent(p: {
 }): Promise<Resultat> {
   const { ia, store, agent, limites } = p;
   const tacheId = p.tacheId ?? null;
+  const poste = agent.poste ?? agent.nom;
   const outilsIa = agent.outils.map(versOutilIa);
   const parNom = new Map(agent.outils.map((o) => [o.nom, o]));
   const ctx: ContexteOutil = {
@@ -94,14 +99,15 @@ export async function executerAgent(p: {
     ? agent.system.replace(MARQUE_CONNAISSANCES, await connaissancesActuelles(store))
     : agent.system;
   let cout = 0;
+  let conteneur: string | undefined;
 
-  await store.journaliser({ tache_id: tacheId, agent: agent.nom, type: "demande", contenu: { entree: p.entree, ...(p.images?.length ? { images: p.images.length } : {}) } });
+  await store.journaliser({ tache_id: tacheId, agent: poste, type: "demande", contenu: { entree: p.entree, ...(p.images?.length ? { images: p.images.length } : {}) } });
 
   for (let tour = 1; tour <= limites.maxTours; tour++) {
     const depense = await store.coutDuJour();
     if (depense >= limites.budgetJourUsd) {
       await store.journaliser({
-        tache_id: tacheId, agent: agent.nom, type: "erreur",
+        tache_id: tacheId, agent: poste, type: "erreur",
         contenu: { raison: "budget_depasse", depense, budget: limites.budgetJourUsd },
       });
       return {
@@ -112,11 +118,14 @@ export async function executerAgent(p: {
 
     const reponse = await ia.appeler({
       modele: agent.modele, effort: agent.effort, system, outils: outilsIa, messages,
+      ...(agent.outilsServeur?.length ? { outilsServeur: agent.outilsServeur } : {}),
+      ...(conteneur ? { conteneur } : {}),
     });
+    conteneur = reponse.container?.id ?? conteneur;
     const c = coutUsd(reponse);
     cout += c;
     await store.journaliser({
-      tache_id: tacheId, agent: agent.nom, type: "appel_ia", cout_usd: c,
+      tache_id: tacheId, agent: poste, type: "appel_ia", cout_usd: c,
       contenu: { modele: reponse.model, stop_reason: reponse.stop_reason, usage: reponse.usage, tour },
     });
 
@@ -132,6 +141,7 @@ export async function executerAgent(p: {
       case "max_tokens":
         return { texte: (texteDe(reponse.content) + "\n\n(réponse coupée : trop longue)").trim(), statut: "tronque", coutUsd: cout, tours: tour };
       case "pause_turn":
+        // Recherche web longue : on renvoie la réponse telle quelle, le serveur reprend (compte comme un tour).
         continue;
       case "tool_use":
         break;
@@ -164,7 +174,7 @@ export async function executerAgent(p: {
         }
       }
       await store.journaliser({
-        tache_id: tacheId, agent: agent.nom, type: "outil",
+        tache_id: tacheId, agent: poste, type: "outil",
         contenu: { outil: bloc.name, entree: bloc.input, resultat: contenu.slice(0, 4000), erreur },
       });
       resultats.push({ type: "tool_result", tool_use_id: bloc.id, content: contenu, is_error: erreur });
@@ -172,7 +182,7 @@ export async function executerAgent(p: {
     messages.push({ role: "user", content: resultats });
   }
 
-  await store.journaliser({ tache_id: tacheId, agent: agent.nom, type: "erreur", contenu: { raison: "tours_depasses", max: limites.maxTours } });
+  await store.journaliser({ tache_id: tacheId, agent: poste, type: "erreur", contenu: { raison: "tours_depasses", max: limites.maxTours } });
   return {
     texte: `J'ai atteint la limite de ${limites.maxTours} étapes sans terminer. Je m'arrête là : précise ou découpe la demande.`,
     statut: "tours_depasses", coutUsd: cout, tours: limites.maxTours,

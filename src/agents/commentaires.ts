@@ -5,7 +5,7 @@ import { z } from "zod";
 import type { Effort } from "../ia.js";
 import { outil, type DefinitionAgent } from "./boucle.js";
 import { MARQUE_CONNAISSANCES } from "./connaissances.js";
-import { problemesScript } from "./facecam.js";
+import { problemesScript, TON_CA_JOUE } from "./facecam.js";
 import { reglesEnfreintes } from "./marketing.js";
 
 export const SOURCE_COMMENTAIRE = "commentaire";
@@ -42,11 +42,12 @@ La réponse vidéo (impérative) :
   (celui de la vidéo d'origine, ou un autre si c'est plus pertinent).
 - Fin : une question ou un défi qui pousse à commenter (« Dis-moi en commentaire… »). « Le lien est dans ma bio »
   seulement si la personne demande où trouver l'appli ou un jeu.
-- Tutoie, reste naturel, comme une vraie conversation. Jamais moqueur envers la personne.
-- 15 à 30 secondes à l'oral : entre ${MOTS_MIN_REPONSE} et ${MOTS_MAX_REPONSE} mots. Phrases complètes, pas de « : » ni
-  de « … », pas de phrase d'un seul mot.
+- Tutoie, reste naturel, comme une vraie conversation. Taquine la situation, jamais la personne.
+- 15 à 30 secondes à l'oral : entre ${MOTS_MIN_REPONSE} et ${MOTS_MAX_REPONSE} mots (sans les indications entre parenthèses).
 
-La réponse écrite : une ou deux phrases, chaleureuses, avec au plus un emoji.
+${TON_CA_JOUE}
+
+La réponse écrite : une ou deux phrases, dans le même ton (argot léger, taquin), avec au plus deux emojis.
 
 Règles de contenu (impératives) :
 - Jamais le mot « gratuit », jamais de prix ni de montant en euros. Si on demande le prix : inviter à regarder le lien
@@ -107,5 +108,5 @@ const proposerReponse = outil({
 });
 
 export function commentaires(modele: string, effort: Effort): DefinitionAgent {
-  return { nom: "marketing", modele, effort, system: SYSTEM_COMMENTAIRES, outils: [proposerReponse] };
+  return { nom: "marketing", poste: "commentaires", modele, effort, system: SYSTEM_COMMENTAIRES, outils: [proposerReponse] };
 }

@@ -4,6 +4,8 @@ import Anthropic from "@anthropic-ai/sdk";
 export type Message = Anthropic.Beta.BetaMessage;
 export type MessageParam = Anthropic.Beta.BetaMessageParam;
 export type OutilIa = Anthropic.Beta.BetaTool;
+/** Outils exécutés chez Anthropic (recherche web, lecture de pages). */
+export type OutilServeur = Anthropic.Beta.BetaToolUnion;
 export type ResultatOutil = Anthropic.Beta.BetaToolResultBlockParam;
 export type Effort = "low" | "medium" | "high" | "xhigh" | "max";
 
@@ -12,6 +14,10 @@ export interface RequeteIa {
   effort: Effort;
   system: string;
   outils: OutilIa[];
+  /** Outils exécutés chez Anthropic, ajoutés après les nôtres. */
+  outilsServeur?: OutilServeur[];
+  /** Conteneur à reprendre (les outils web filtrent leurs résultats dans un conteneur). */
+  conteneur?: string;
   messages: MessageParam[];
 }
 
@@ -33,7 +39,8 @@ export class IaClaude implements Ia {
       model: r.modele,
       max_tokens: 16000,
       system: r.system,
-      ...(r.outils.length ? { tools: r.outils } : {}),
+      ...(r.outils.length || r.outilsServeur?.length ? { tools: [...r.outils, ...(r.outilsServeur ?? [])] } : {}),
+      ...(r.conteneur ? { container: r.conteneur } : {}),
       messages: r.messages,
       thinking: { type: "adaptive" },
       output_config: { effort: r.effort },
@@ -64,7 +71,13 @@ const TARIFS: Record<string, { entree: number; sortie: number }> = {
 // Modèle inconnu : on compte large plutôt que de sous-estimer.
 const TARIF_PAR_DEFAUT = { entree: 10, sortie: 50 };
 
-/** Coût d'une réponse, en dollars. Les lectures en cache coûtent 0,1× le prix d'entrée, les écritures 1,25×. */
+/** Recherche web : 10 $ les 1 000 recherches. */
+const PRIX_RECHERCHE_WEB = 0.01;
+
+/**
+ * Coût d'une réponse, en dollars. Les lectures en cache coûtent 0,1× le prix d'entrée, les écritures 1,25×.
+ * Les recherches web sont facturées en plus ; la lecture de pages ne coûte que les tokens lus.
+ */
 export function coutUsd(m: Pick<Message, "model" | "usage">): number {
   const t = TARIFS[m.model] ?? TARIF_PAR_DEFAUT;
   const u = m.usage;
@@ -72,5 +85,6 @@ export function coutUsd(m: Pick<Message, "model" | "usage">): number {
     (u.input_tokens ?? 0) +
     (u.cache_creation_input_tokens ?? 0) * 1.25 +
     (u.cache_read_input_tokens ?? 0) * 0.1;
-  return (entree * t.entree + (u.output_tokens ?? 0) * t.sortie) / 1_000_000;
+  const recherches = u.server_tool_use?.web_search_requests ?? 0;
+  return (entree * t.entree + (u.output_tokens ?? 0) * t.sortie) / 1_000_000 + recherches * PRIX_RECHERCHE_WEB;
 }

@@ -57,9 +57,54 @@ export function depuis(d: Date | string, maintenant = new Date()): string {
 }
 
 const AGENTS: Record<string, string> = {
-  directeur: "Directeur", commercial: "Commercial", finance: "Finance", marketing: "Marketing", veille: "Veille",
+  directeur: "Directeur", commercial: "Réponses au site", finance: "Brief du matin", marketing: "Idées de la semaine", veille: "Veille",
+  prospection: "Prospection", scripts: "Scripts facecam", commentaires: "Commentaires",
   hub: "Hub", bot: "Bot Telegram", adiel: "Toi", executeur: "Exécution",
 };
+
+// ---------------------------------------------------------------- L'équipe (organigramme)
+
+export type Pole = "Direction" | "Commercial" | "Marketing" | "Finance" | "Coulisses";
+
+export interface Poste {
+  id: string;
+  nom: string;
+  pole: Pole;
+  role: string;
+  /** Nom sous lequel le poste écrit dans le journal. */
+  journal: string;
+  /** Tâches du poste : par source, ou par agent pour le Directeur. */
+  sources?: string[];
+  /** Propositions du poste (type d'action). */
+  actions?: string[];
+  bientot?: boolean;
+}
+
+export const POSTES: Poste[] = [
+  { id: "directeur", nom: "Directeur", pole: "Direction", journal: "directeur",
+    role: "Ton bras droit sur Telegram : il répond à tes demandes, crée les tâches, retient tes notes et écrit les priorités du bilan du vendredi." },
+  { id: "rapporteur", nom: "Rapporteur d'affaires", pole: "Direction", journal: "rapporteur", bientot: true,
+    role: "Chaque fin de semaine : les jeux, les fonctionnalités et les marchés que les gens recherchent, avec les preuves." },
+  { id: "commercial", nom: "Réponses au site", pole: "Commercial", journal: "commercial", sources: ["formulaire"], actions: ["envoyer_email"],
+    role: "Lit chaque message du formulaire d'opsvera.fr, te le résume et prépare une réponse à valider." },
+  { id: "prospection", nom: "Prospection FlashDevis", pole: "Commercial", journal: "prospection", actions: ["envoyer_prospection"],
+    role: "Trouve des artisans du bâtiment qui viennent de se lancer et prépare pour chacun un e-mail à valider." },
+  { id: "scripts", nom: "Scripts facecam", pole: "Marketing", journal: "scripts", sources: ["facecam"],
+    role: "Écrit chaque matin les scripts TikTok de Ça Joue que tu tournes face caméra, et apprend de tes vues." },
+  { id: "commentaires", nom: "Réponses aux commentaires", pole: "Marketing", journal: "commentaires", sources: ["commentaire"],
+    role: "Transforme un commentaire (ou sa capture) en réponse vidéo ou écrite, dans le ton de Ça Joue." },
+  { id: "marketing", nom: "Idées de la semaine", pole: "Marketing", journal: "marketing", sources: ["marketing"],
+    role: "Chaque lundi, des idées de publications pour Instagram, LinkedIn et les autres réseaux." },
+  { id: "seo", nom: "Référencement (SEO)", pole: "Marketing", journal: "seo", bientot: true,
+    role: "Faire monter tes sites sur Google : vérifications, recherches qui montent, articles à publier." },
+  { id: "pub", nom: "Publicité", pole: "Marketing", journal: "pub", bientot: true,
+    role: "Proposer quelle vidéo booster, pour qui et avec quel budget. Rien n'est dépensé sans ton accord." },
+  { id: "finance", nom: "Brief du matin", pole: "Finance", journal: "finance",
+    role: "Chaque matin : l'argent encaissé, les abonnements, les impayés et ce qui t'attend (Stripe, en lecture seule)." },
+  { id: "veille", nom: "Veille des applis", pole: "Coulisses", journal: "veille",
+    role: "Chaque nuit, relit le code de tes applis pour que tous les agents sachent ce qui a changé." },
+];
+const POLES: Pole[] = ["Direction", "Commercial", "Marketing", "Finance", "Coulisses"];
 const nomAgent = (a: string) => AGENTS[a] ?? majuscule(a);
 
 const STATUTS_TACHE: Record<string, string> = {
@@ -68,10 +113,6 @@ const STATUTS_TACHE: Record<string, string> = {
 };
 const STATUTS_APPRO: Record<string, string> = {
   en_attente: "À valider", validee: "Validée", refusee: "Refusée", executee: "Envoyée", echec: "Échec",
-};
-const TYPES_JOURNAL: Record<string, string> = {
-  demande: "Demandes", appel_ia: "Appels IA", outil: "Actions", approbation: "Validations",
-  execution: "Exécutions", erreur: "Erreurs", info: "Infos",
 };
 const TON: Record<string, string> = {
   a_faire: "neutre", en_cours: "info", en_attente_validation: "attente", terminee: "ok", en_echec: "ko", annulee: "neutre",
@@ -105,6 +146,7 @@ const ICONES = {
   execution: '<path d="M21.5 4.5 10 16l-3-3"/><path d="M3 12.5 7 16.5"/>',
   erreur: '<circle cx="12" cy="12" r="9"/><path d="M12 7.5v5.5M12 16.3v.01"/>',
   info: '<circle cx="12" cy="12" r="9"/><path d="M12 11v5.5M12 7.7v.01"/>',
+  equipe: '<circle cx="9" cy="8" r="3.5"/><path d="M2.5 20a6.5 6.5 0 0 1 13 0"/><circle cx="17" cy="9" r="2.8"/><path d="M16.5 14.2A5.5 5.5 0 0 1 21.5 20"/>',
 };
 type NomIcone = keyof typeof ICONES;
 const icone = (nom: NomIcone, classe = "ic") =>
@@ -222,7 +264,8 @@ th{color:var(--muted);font-weight:600}td.n,th.n{text-align:right;font-variant-nu
 /* dépense par agent */
 .agents{display:grid;gap:14px}
 .agent{display:grid;grid-template-columns:minmax(84px,120px) 1fr auto;gap:12px;align-items:center;font-size:14.5px}
-.agent .nom{font-weight:600}.agent .v{font-variant-numeric:tabular-nums;font-weight:700;text-align:right;min-width:62px}
+.agent .nom{font-weight:600;text-decoration:none}a.nom:hover{color:var(--brand)}
+.agent{grid-template-columns:minmax(110px,170px) 1fr auto}.agent .v{font-variant-numeric:tabular-nums;font-weight:700;text-align:right;min-width:62px}
 .agent .piste{height:10px;border-radius:999px;background:var(--bg-2);overflow:hidden}
 .agent .piste i{display:block;height:100%;background:var(--brand);border-radius:999px;min-width:4px}
 
@@ -279,6 +322,33 @@ pre{white-space:pre-wrap;overflow-wrap:anywhere;background:var(--bg);border-radi
 .deplie{padding:0 16px 16px 62px}.deplie pre{margin-top:0}
 .jour{font-size:13px;font-weight:700;letter-spacing:.04em;text-transform:uppercase;color:var(--faint);margin:26px 0 10px}
 .jour:first-of-type{margin-top:0}
+.activite{display:flex;gap:14px;align-items:flex-start;padding:16px 18px}
+.liste>.activite+.activite{border-top:1px solid var(--line)}
+.liste.aeree .ligne .resume{-webkit-line-clamp:3;font-weight:500}
+
+/* équipe */
+.org{display:grid;gap:0}
+.niveau{display:flex;justify-content:center;position:relative;padding-bottom:28px}
+.niveau::after{content:"";position:absolute;left:50%;bottom:0;height:28px;border-left:2px solid var(--line)}
+.niveau .membre{width:min(420px,100%)}
+.poles{display:grid;gap:16px;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));border-top:2px solid var(--line);padding-top:22px}
+.pole{display:grid;gap:10px;align-content:start}
+.pole h2{font-size:13px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:var(--faint);margin:0 0 2px}
+.membre{display:flex;flex-direction:column;gap:6px;background:var(--surface);border:1px solid var(--line);border-radius:20px;padding:16px 18px;text-decoration:none;color:inherit;transition:border-color .15s,transform .15s}
+a.membre:hover{border-color:var(--faint);transform:translateY(-1px)}
+.membre .nom{font-weight:800;font-size:16px;letter-spacing:-.01em;display:flex;align-items:center;gap:8px}
+.membre .role{color:var(--muted);font-size:14px;line-height:1.45}
+.membre .chiffre{display:flex;align-items:center;gap:4px;margin-top:4px;font-weight:700;font-variant-numeric:tabular-nums;color:var(--brand)}
+.membre .chiffre small{font-weight:500;color:var(--faint)}.membre .chiffre .ic{width:15px;height:15px;margin-left:auto}
+.membre.chef{background:var(--ink);color:var(--on-ink);border-color:var(--ink)}.membre.chef .role{color:var(--on-ink);opacity:.75}
+.membre.bientot{background:transparent;border-style:dashed}.membre.bientot .nom,.membre.bientot .role{color:var(--faint)}
+.etiquette{align-self:flex-start;font-size:11.5px;font-weight:700;padding:3px 10px;border-radius:999px;background:var(--bg-2);color:var(--faint)}
+.retour{display:inline-flex;align-items:center;gap:6px;color:var(--muted);font-weight:600;font-size:14px;text-decoration:none;margin-bottom:14px}
+.retour:hover{color:var(--text)}.ic.inverse{transform:rotate(180deg);width:16px;height:16px}
+.fiche-poste{display:grid;grid-template-columns:auto 1fr;gap:6px 16px;margin:0;background:var(--surface);border:1px solid var(--line);border-radius:20px;padding:16px 18px}
+.fiche-poste dt{color:var(--faint);font-size:13px;font-weight:700;letter-spacing:.04em;text-transform:uppercase;padding-top:2px}
+.fiche-poste dd{margin:0;font-weight:600}
+.bloc .kpis+.carte,.bloc .kpis+.discret{margin-top:12px}
 
 /* connaissances */
 .applis{display:grid;gap:12px;grid-template-columns:repeat(auto-fill,minmax(280px,1fr))}
@@ -307,12 +377,12 @@ pre{white-space:pre-wrap;overflow-wrap:anywhere;background:var(--bg);border-radi
 
 // ---------------------------------------------------------------- Cadre commun
 
-export type Onglet = "apercu" | "taches" | "propositions" | "journal" | "connaissances";
+export type Onglet = "apercu" | "equipe" | "taches" | "propositions" | "journal" | "connaissances";
 const ONGLETS: [Onglet, string, string, string][] = [
   ["apercu", "Aperçu", "Aperçu", "/tableau"],
-  ["taches", "Tâches", "Tâches", "/tableau/taches"],
-  ["propositions", "Propositions", "À valider", "/tableau/propositions"],
-  ["journal", "Journal", "Journal", "/tableau/journal"],
+  ["equipe", "Équipe", "Équipe", "/tableau/equipe"],
+  ["propositions", "À valider", "À valider", "/tableau/propositions"],
+  ["journal", "Activité", "Activité", "/tableau/journal"],
   ["connaissances", "Connaissances", "Savoir", "/tableau/connaissances"],
 ];
 
@@ -327,7 +397,7 @@ async function page(store: Store, titre: string, corps: Html, onglet: Onglet): P
   const entete = html`<header class="top"><div class="wrap">
 <a class="logo" href="/tableau">${brut(LOGO)}Opsvera <small>Hub</small></a>
 <nav class="onglets" aria-label="Sections">${ONGLETS.map(([id, long, court, url]) => html`<a href="${url}"${id === onglet ? brut(' aria-current="page"') : ""}>
-<span class="pic">${icone(id)}</span><span class="long">${long}</span><span class="court">${court}</span>${id === "propositions" && aValider ? html`<span class="compteur" aria-label="${aValider} à valider">${aValider}</span>` : ""}</a>`)}</nav>
+<span class="pic">${icone(id === "taches" ? "taches" : id)}</span><span class="long">${long}</span><span class="court">${court}</span>${id === "propositions" && aValider ? html`<span class="compteur" aria-label="${aValider} à valider">${aValider}</span>` : ""}</a>`)}</nav>
 <form method="post" action="/deconnexion"><button class="rond" title="Se déconnecter" aria-label="Se déconnecter">${icone("sortie")}</button></form>
 </div></header>`;
   return document(titre, html`${entete}<main class="wrap">${corps}
@@ -368,6 +438,27 @@ export function pageNonConnecte(message = "Pour entrer, envoie /tableau au bot T
 <ol class="etapes"><li>Ouvre ton bot sur Telegram</li><li>Envoie <code>/tableau</code></li><li>Touche le lien reçu, puis « Entrer »</li></ol>
 <p class="discret">Une fois entré, tu restes connecté 30 jours sur ce navigateur. Le navigateur intégré de Telegram et Safari
 ne partagent pas la connexion : touche « Entrer » dans celui où tu veux rester.</p></div></main>`);
+}
+
+/** Désinscription d'un prospect (pages publiques, en vouvoiement). Le bouton évite qu'un antivirus qui ouvre le lien désinscrive à tort. */
+export function pageDesinscription(email: string, signature: string): string {
+  return document("Désinscription", html`<main class="porte"><div class="carte">
+<span class="logo-grand">${brut(LOGO)}</span>
+<span class="eyebrow">Opsvera</span><h1>Ne plus recevoir nos messages</h1>
+<p>Adresse concernée : ${email}</p>
+<form method="post"><input type="hidden" name="e" value="${email}"><input type="hidden" name="s" value="${signature}">
+<button class="btn">Me désinscrire</button></form>
+<p class="discret">Vous ne recevrez plus aucun message de prospection d'Opsvera.</p></div></main>`);
+}
+
+export function pageDesinscrit(ok: boolean): string {
+  return document("Désinscription", html`<main class="porte"><div class="carte">
+<span class="logo-grand">${brut(LOGO)}</span>
+<span class="eyebrow">Opsvera</span><h1>${ok ? "C'est fait" : "Lien invalide"}</h1>
+<p>${ok
+    ? "Votre adresse est désinscrite : vous ne recevrez plus de message de prospection de notre part."
+    : "Ce lien de désinscription n'est pas valide. Répondez simplement « STOP » à notre e-mail, et nous vous retirerons à la main."}</p>
+</div></main>`);
 }
 
 // ---------------------------------------------------------------- Aperçu
@@ -427,10 +518,13 @@ ${aTraiter}
 </div>
 <section class="bloc"><div class="bloc-tete"><h2>Dépense IA par jour</h2><span>14 derniers jours</span></div>
 ${histogramme(couts, aujourdhui)}</section>
-<section class="bloc"><div class="bloc-tete"><h2>Par agent</h2><span>30 derniers jours</span></div>
+<section class="bloc"><div class="bloc-tete"><h2>Par agent</h2><a href="/tableau/equipe">Voir l'équipe</a></div>
 ${agents.length
-    ? html`<div class="carte agents">${agents.map(([a, v]) => html`<div class="agent"><span class="nom">${nomAgent(a)}</span>
-<span class="piste"><i style="width:${((v / maxAgent) * 100).toFixed(1)}%"></i></span><span class="v">${dollars(v)}</span></div>`)}</div>`
+    ? html`<div class="carte agents">${agents.map(([a, v]) => {
+      const poste = POSTES.find((p) => p.journal === a);
+      return html`<div class="agent">${poste ? html`<a class="nom" href="/tableau/equipe/${poste.id}">${poste.nom}</a>` : html`<span class="nom">${nomAgent(a)}</span>`}
+<span class="piste"><i style="width:${((v / maxAgent) * 100).toFixed(1)}%"></i></span><span class="v">${dollars(v)}</span></div>`;
+    })}</div>`
     : vide("Aucune dépense sur cette période.")}</section>
 <section class="bloc"><div class="bloc-tete"><h2>Dernières erreurs</h2>${erreurs.length ? html`<a href="/tableau/journal?type=erreur">Tout voir</a>` : ""}</div>
 ${erreurs.length ? html`<div class="liste">${erreurs.map((l) => ligneJournal(l, maintenant))}</div>` : html`<div class="calme">${icone("ok")}Aucune erreur récente.</div>`}</section>`, "apercu");
@@ -472,7 +566,7 @@ export async function pageTaches(store: Store, q: URLSearchParams, maintenant = 
 <a href="${lien(filtre, agent, source === "facecam" ? null : "facecam")}"${actuel(source === "facecam")}>Scripts facecam</a></div>
 </div>
 ${taches.length ? html`<div class="pile">${taches.map((t) => carteTache(t, maintenant))}</div>`
-    : vide(filtre === "ouvertes" ? "Aucune tâche en cours." : "Aucune tâche ici.", filtre === "ouvertes" ? "Demande quelque chose au Directeur sur Telegram." : "")}`, "taches");
+    : vide(filtre === "ouvertes" ? "Aucune tâche en cours." : "Aucune tâche ici.", filtre === "ouvertes" ? "Demande quelque chose au Directeur sur Telegram." : "")}`, "equipe");
 }
 
 // ---------------------------------------------------------------- Propositions
@@ -480,13 +574,13 @@ ${taches.length ? html`<div class="pile">${taches.map((t) => carteTache(t, maint
 function carteProposition(a: Approbation, maintenant: Date): Html {
   const c = a.contenu as Record<string, string>;
   const res = a.resultat as { erreur?: string } | null;
-  const mail = a.type_action === "envoyer_email";
+  const mail = a.type_action === "envoyer_email" || a.type_action === "envoyer_prospection";
   const attente = a.statut === "en_attente";
   const contenu = mail
     ? html`<div class="mail"><dl><dt>À</dt><dd>${c.destinataire}</dd><dt>Objet</dt><dd>${c.sujet}</dd></dl><div class="corps">${c.texte}</div></div>`
     : html`<pre>${JSON.stringify(a.contenu, null, 2)}</pre>`;
   return html`<article class="fiche${attente ? " urgent" : ""}">
-<h3><span class="num">#${a.id}</span> ${mail ? `E-mail à ${c.destinataire}` : a.type_action}</h3>
+<h3><span class="num">#${a.id}</span> ${a.type_action === "envoyer_prospection" ? `Prospection · ${c.entreprise} (${c.metier}, ${c.commune})` : mail ? `E-mail à ${c.destinataire}` : a.type_action}</h3>
 <div class="pied">${statut(STATUTS_APPRO[a.statut] ?? a.statut, TON[a.statut])}${tag(nomAgent(a.agent))}<span>Proposée ${depuis(a.cree_le, maintenant)}</span>
 ${a.decide_le ? html`<span>· décidée ${depuis(a.decide_le, maintenant)}</span>` : ""}${a.tache_id ? html`<span>· tâche #${a.tache_id}</span>` : ""}</div>
 ${a.motif ? html`<p class="motif">${a.motif}</p>` : ""}
@@ -506,12 +600,168 @@ ${enAttente.length ? html`<div class="pile">${enAttente.map((a) => carteProposit
 ${autres.length ? html`<div class="pile">${autres.map((a) => carteProposition(a, maintenant))}</div>` : vide("Aucune proposition décidée pour l'instant.")}</section>`, "propositions");
 }
 
+// ---------------------------------------------------------------- Équipe
+
+const JOUR_MS = 86_400_000;
+
+/** Les données utiles aux pages de l'équipe, lues une fois. */
+async function donneesEquipe(store: Store, maintenant: Date) {
+  return {
+    couts: await store.coutsParJour(new Date(maintenant.getTime() - 31 * JOUR_MS)),
+    taches: await store.listerTaches({ limite: 2000 }),
+    approbations: await store.dernieresApprobations(1000),
+    prospects: await store.listerProspects(5000),
+  };
+}
+type DonneesEquipe = Awaited<ReturnType<typeof donneesEquipe>>;
+
+const tachesDuPoste = (p: Poste, d: DonneesEquipe) =>
+  p.id === "directeur" ? d.taches.filter((t) => t.agent === "directeur" && t.source === "directeur")
+    : d.taches.filter((t) => p.sources?.includes(t.source));
+const propositionsDuPoste = (p: Poste, d: DonneesEquipe) => d.approbations.filter((a) => p.actions?.includes(a.type_action));
+const coutPoste = (p: Poste, d: DonneesEquipe, jours: number, maintenant: Date) => {
+  const depuisJour = jourParis(new Date(maintenant.getTime() - (jours - 1) * JOUR_MS));
+  return d.couts.filter((c) => c.agent === p.journal && c.jour >= depuisJour).reduce((s, c) => s + c.cout, 0);
+};
+
+/** Vues totales des vidéos publiées (dernier résultat noté pour chaque tâche). */
+function vuesTotales(taches: Tache[]): number {
+  let total = 0;
+  for (const t of taches) {
+    const dernier = t.description.split("\n").filter((l) => l.startsWith("Résultat (")).at(-1);
+    const m = dernier && /([\d\s\u202f\u00a0]+) vues/.exec(dernier);
+    if (m) total += Number(m[1].replace(/\D/g, ""));
+  }
+  return total;
+}
+
+type Resultat = [libelle: string, valeur: string, note?: string];
+
+/** Ce que le poste a produit sur 30 jours : ce qu'il « rapporte », en chiffres qu'on sait mesurer. */
+function resultatsPoste(p: Poste, d: DonneesEquipe, lignes: LigneJournal[], maintenant: Date): Resultat[] {
+  const depuis30 = maintenant.getTime() - 30 * JOUR_MS;
+  const recent = (x: Date | string) => new Date(x).getTime() >= depuis30;
+  const taches = tachesDuPoste(p, d).filter((t) => recent(t.cree_le));
+  const props = propositionsDuPoste(p, d).filter((a) => recent(a.cree_le));
+  const envoyes = props.filter((a) => a.statut === "executee").length;
+  const executions = lignes.filter((l) => l.type === "demande" && recent(l.cree_le)).length;
+  const publiees = taches.filter((t) => t.statut === "terminee").length;
+  const n = (x: number) => x.toLocaleString("fr-FR");
+  switch (p.id) {
+    case "directeur":
+      return [["Demandes traitées", n(executions)], ["Tâches créées", n(taches.length)]];
+    case "commercial":
+      return [["Messages reçus", n(taches.length)], ["Réponses envoyées", n(envoyes)], ["En attente de toi", n(props.filter((a) => a.statut === "en_attente").length)]];
+    case "prospection": {
+      const cout = coutPoste(p, d, 30, maintenant);
+      return [
+        ["Entreprises étudiées", n(d.prospects.filter((x) => recent(x.cree_le)).length)],
+        ["E-mails préparés", n(props.length)],
+        ["E-mails envoyés", n(envoyes)],
+        ["Coût par e-mail envoyé", envoyes ? dollars(cout / envoyes) : "—"],
+      ];
+    }
+    case "scripts":
+    case "commentaires":
+      return [
+        [p.id === "scripts" ? "Scripts proposés" : "Réponses vidéo proposées", n(taches.length)],
+        ["Publiées", n(publiees)],
+        ["Vues notées", n(vuesTotales(taches)), "celles que tu donnes au bot"],
+      ];
+    case "marketing":
+      return [["Idées proposées", n(taches.length)], ["Publiées", n(publiees)]];
+    case "finance":
+      return [["Briefs préparés", n(executions)]];
+    case "veille":
+      return [["Relectures du code", n(executions)]];
+    default:
+      return [];
+  }
+}
+
+const NOTE_ARGENT: Record<string, string> = {
+  commercial: "Les ventes ne sont pas encore reliées à un agent : l'argent encaissé est dans le brief du matin et le bilan du vendredi.",
+  prospection: "Quand un artisan répond ou s'abonne, dis-le au Directeur : il le note. Les ventes ne sont pas encore reliées automatiquement.",
+  scripts: "Note tes vues au bot (« publiée #12, 3 400 vues ») : c'est ce qui mesure ce que rapporte cet agent.",
+  commentaires: "Note tes vues au bot (« publiée #12, 3 400 vues ») : c'est ce qui mesure ce que rapporte cet agent.",
+};
+
+function carteMembre(p: Poste, d: DonneesEquipe, maintenant: Date): Html {
+  if (p.bientot) {
+    return html`<div class="membre bientot"><span class="nom">${p.nom}</span><span class="role">${p.role}</span><span class="etiquette">Bientôt</span></div>`;
+  }
+  const cout = coutPoste(p, d, 30, maintenant);
+  const attente = propositionsDuPoste(p, d).filter((a) => a.statut === "en_attente").length;
+  return html`<a class="membre" href="/tableau/equipe/${p.id}"><span class="nom">${p.nom}${attente ? html` <span class="compteur">${attente}</span>` : ""}</span>
+<span class="role">${p.role}</span><span class="chiffre">${dollars(cout)} <small>sur 30 jours</small>${icone("fleche")}</span></a>`;
+}
+
+export async function pageEquipe(store: Store, maintenant = new Date()): Promise<string> {
+  const d = await donneesEquipe(store, maintenant);
+  const total = POSTES.reduce((s, p) => s + coutPoste(p, d, 30, maintenant), 0);
+  const actifs = POSTES.filter((p) => !p.bientot).length;
+  const directeur = POSTES.find((p) => p.id === "directeur")!;
+  return page(store, "Équipe", html`${intro("Ton équipe", `${actifs} agents au travail, ${dollars(total)} sur les 30 derniers jours. Touche un agent pour voir ce qu'il fait, a fait, coûte et rapporte.`, "Organigramme")}
+<div class="org">
+<div class="niveau"><div class="membre chef"><span class="nom">Toi · Adiel</span><span class="role">Fondateur. Tu décides, tu valides : rien ne part sans ton accord.</span></div></div>
+<div class="niveau">${carteMembre(directeur, d, maintenant)}</div>
+<div class="poles">${POLES.filter((pole) => pole !== "Direction" || POSTES.some((p) => p.pole === pole && p.id !== "directeur")).map((pole) => html`<section class="pole"><h2>${pole}</h2>
+${POSTES.filter((p) => p.pole === pole && p.id !== "directeur").map((p) => carteMembre(p, d, maintenant))}</section>`)}</div>
+</div>`, "equipe");
+}
+
+const HORAIRES_DEFAUT: Record<string, string> = {
+  directeur: "À chaque message sur Telegram, et le vendredi à 17 h pour le bilan",
+  commercial: "À chaque message du formulaire du site",
+  prospection: "Le mardi et le jeudi à 10 h, ou avec /prospection",
+  scripts: "Chaque jour à 9 h, ou avec /scripts",
+  commentaires: "Quand tu envoies un commentaire (/commentaire ou capture d'écran)",
+  marketing: "Le lundi à 9 h, ou avec /idees",
+  finance: "Chaque jour à 8 h, ou avec /brief",
+  veille: "Chaque nuit à 4 h, ou avec /actualiser",
+};
+
+export async function pageAgent(store: Store, id: string, horaires: Record<string, string> = {}, maintenant = new Date()): Promise<string | null> {
+  const p = POSTES.find((x) => x.id === id && !x.bientot);
+  if (!p) return null;
+  const d = await donneesEquipe(store, maintenant);
+  const lignes = await store.listerJournal({ agent: p.journal, limite: 500 });
+  const c7 = coutPoste(p, d, 7, maintenant);
+  const c30 = coutPoste(p, d, 30, maintenant);
+  const modele = lignes.find((l) => l.type === "appel_ia");
+  const enCours = tachesDuPoste(p, d).filter((t) => OUVERTES.includes(t.statut));
+  const attente = propositionsDuPoste(p, d).filter((a) => a.statut === "en_attente");
+  const faits = lignes.filter((l) => l.type !== "appel_ia").slice(0, 25);
+  const resultats = resultatsPoste(p, d, lignes, maintenant);
+
+  return page(store, p.nom, html`<a class="retour" href="/tableau/equipe">${icone("fleche", "ic inverse")}L'équipe</a>
+${intro(p.nom, p.role, `Pôle ${p.pole}`)}
+<dl class="fiche-poste"><dt>Quand</dt><dd>${horaires[p.id] ?? HORAIRES_DEFAUT[p.id] ?? "—"}</dd>
+<dt>Cerveau</dt><dd>${modele ? nomModele((modele.contenu as Record<string, unknown>).modele) : "Pas encore utilisé"}</dd></dl>
+<section class="bloc"><div class="bloc-tete"><h2>Ce qu'il coûte</h2><span>Dépense IA</span></div>
+<div class="kpis"><div class="kpi"><span class="lib">7 derniers jours</span><b>${dollars(c7)}</b></div>
+<div class="kpi"><span class="lib">30 derniers jours</span><b>${dollars(c30)}</b><span class="note">environ ${dollars(c30 / 30)} par jour</span></div></div>
+${histogramme(d.couts.filter((c) => c.agent === p.journal), jourParis(maintenant))}</section>
+${resultats.length ? html`<section class="bloc"><div class="bloc-tete"><h2>Ce qu'il rapporte</h2><span>30 derniers jours</span></div>
+<div class="kpis">${resultats.map(([lib, v, note]) => html`<div class="kpi"><span class="lib">${lib}</span><b>${v}</b>${note ? html`<span class="note">${note}</span>` : ""}</div>`)}</div>
+${NOTE_ARGENT[p.id] ? html`<p class="discret">${NOTE_ARGENT[p.id]}</p>` : ""}</section>` : ""}
+<section class="bloc"><div class="bloc-tete"><h2>Ce qu'il fait en ce moment</h2>${p.sources || p.id === "directeur" ? html`<a href="/tableau/taches?filtre=toutes${p.id === "directeur" ? "&agent=directeur" : `&source=${p.sources![0]}`}">Toutes ses tâches</a>` : ""}</div>
+${attente.length ? html`<a class="alerte" href="/tableau/propositions"><span class="pastille">${attente.length}</span><span><b>${attente.length > 1 ? `${attente.length} propositions attendent ta validation` : "Une proposition attend ta validation"}</b><span class="t">Valide ou refuse dans Telegram, avec /attente.</span></span>${icone("fleche")}</a>` : ""}
+${enCours.length ? html`<div class="pile">${enCours.slice(0, 10).map((t) => carteTache(t, maintenant))}</div>`
+    : attente.length ? "" : html`<div class="calme">${icone("ok")}Rien en cours.</div>`}</section>
+<section class="bloc"><div class="bloc-tete"><h2>Ce qu'il a fait</h2><a href="/tableau/journal?agent=${p.journal}">Toute son activité</a></div>
+${faits.length ? html`<div class="liste aeree">${faits.map((l) => ligneActivite(l, maintenant, false))}</div>` : vide("Rien pour l'instant.")}</section>`, "equipe");
+}
+
 // ---------------------------------------------------------------- Journal
 
 const OUTILS: Record<string, string> = {
   proposer_email: "Brouillon d'e-mail préparé", mettre_a_jour_tache: "Tâche mise à jour",
   proposer_publication: "Idée de publication proposée", encaissements: "Lecture Stripe : encaissements",
   abonnements: "Lecture Stripe : abonnements", factures_impayees: "Lecture Stripe : factures impayées",
+  proposer_script: "Script facecam écrit", proposer_reponse: "Réponse à un commentaire préparée", noter_video: "Résultat de vidéo noté",
+  proposer_prospect: "E-mail de prospection préparé", ecarter_prospect: "Entreprise écartée", creer_tache: "Tâche créée",
+  lister_taches: "Tâches relues", enregistrer_connaissance: "Note enregistrée", enregistrer_fiche: "Fiche d'appli mise à jour",
 };
 
 function nomModele(m: unknown): string {
@@ -555,6 +805,13 @@ const ICONE_TYPE: Record<string, NomIcone> = {
   demande: "demande", appel_ia: "appel_ia", outil: "outil", approbation: "approbation", execution: "execution", erreur: "erreur", info: "info",
 };
 
+/** Une ligne d'activité, lisible d'un coup d'œil. Le détail technique ne s'affiche qu'en mode « détails ». */
+function ligneActivite(l: LigneJournal, maintenant: Date, avecAgent = true): Html {
+  return html`<div class="activite"><span class="puce ${TON[l.type] ?? "neutre"}">${icone(ICONE_TYPE[l.type] ?? "info")}</span>
+<span class="ligne"><span class="resume">${resume(l)}</span><span class="pied">${avecAgent ? tag(nomAgent(l.agent)) : ""}<span>${heure(l.cree_le)}</span>
+${!avecAgent ? html`<span>· ${depuis(l.cree_le, maintenant)}</span>` : ""}${l.cout_usd > 0 ? html`<span>· ${dollars(l.cout_usd)}</span>` : ""}</span></span></div>`;
+}
+
 function ligneJournal(l: LigneJournal, maintenant: Date): Html {
   return html`<details><summary><span class="puce ${TON[l.type] ?? "neutre"}">${icone(ICONE_TYPE[l.type] ?? "info")}</span>
 <span class="ligne"><span class="resume">${resume(l)}</span><span class="pied">${tag(nomAgent(l.agent))}<span>${depuis(l.cree_le, maintenant)}</span>
@@ -565,8 +822,12 @@ ${l.cout_usd > 0 ? html`<span>· ${dollars(l.cout_usd)}</span>` : ""}${l.tache_i
 export async function pageJournal(store: Store, q: URLSearchParams, maintenant = new Date()): Promise<string> {
   const agent = q.get("agent") ?? undefined;
   const type = (q.get("type") ?? undefined) as LigneJournal["type"] | undefined;
-  const lignes = await store.listerJournal({ agent, type, limite: 150 });
-  const lien = (a?: string, t?: string) => `/tableau/journal?${new URLSearchParams({ ...(a ? { agent: a } : {}), ...(t ? { type: t } : {}) })}`;
+  // Par défaut, on cache les appels à l'IA (le coût reste visible dans l'équipe) : seulement ce qui s'est passé.
+  const details = q.get("details") === "1" || type === "appel_ia";
+  const lignes = (await store.listerJournal({ agent, type, limite: details ? 150 : 400 }))
+    .filter((l) => details || l.type !== "appel_ia").slice(0, 150);
+  const lien = (a?: string, t?: string, det = details) =>
+    `/tableau/journal?${new URLSearchParams({ ...(a ? { agent: a } : {}), ...(t ? { type: t } : {}), ...(det ? { details: "1" } : {}) })}`;
   const actuel = (oui: boolean) => (oui ? brut(' aria-current="true"') : "");
   const parJour: [string, LigneJournal[]][] = [];
   for (const l of [...lignes].sort((a, b) => new Date(b.cree_le).getTime() - new Date(a.cree_le).getTime())) {
@@ -577,16 +838,17 @@ export async function pageJournal(store: Store, q: URLSearchParams, maintenant =
   const titreJour = (j: string) =>
     j === jourParis(maintenant) ? "Aujourd'hui" : j === jourParis(new Date(maintenant.getTime() - 86_400_000)) ? "Hier" : majuscule(jourLong(j));
 
-  return page(store, "Journal", html`${intro("Journal", "Tout ce que font tes agents, avec le coût de chaque appel à l'IA.")}
+  const postes = [...POSTES.filter((p) => !p.bientot).map((p) => p.journal), "adiel"];
+  return page(store, "Activité", html`${intro("Activité", "Ce qui s'est passé, jour par jour. Pour un agent en particulier, passe par l'Équipe.")}
 <div class="filtres">
-<div class="puces"><span class="lib">Agent</span><a href="${lien(undefined, type)}"${actuel(!agent)}>Tous</a>${["directeur", "commercial", "finance", "marketing", "veille", "hub", "adiel"].map((a) =>
+<div class="puces"><span class="lib">Qui</span><a href="${lien(undefined, type)}"${actuel(!agent)}>Tout le monde</a>${postes.map((a) =>
     html`<a href="${lien(a, type)}"${actuel(a === agent)}>${nomAgent(a)}</a>`)}</div>
-<div class="puces"><span class="lib">Type</span><a href="${lien(agent, undefined)}"${actuel(!type)}>Tout</a>${Object.entries(TYPES_JOURNAL).map(([t, lib]) =>
-    html`<a href="${lien(agent, t)}"${actuel(t === type)}>${lib}</a>`)}</div>
+<div class="puces"><a href="${lien(agent, type === "erreur" ? undefined : "erreur")}"${actuel(type === "erreur")}>Seulement les erreurs</a>
+<a href="${lien(agent, type === "appel_ia" ? undefined : type, !details)}"${actuel(details)}>Détails techniques</a></div>
 </div>
-${parJour.length ? parJour.map(([j, ls]) => html`<h2 class="jour">${titreJour(j)}</h2><div class="liste">${ls.map((l) => ligneJournal(l, maintenant))}</div>`)
-    : vide("Rien dans le journal pour ce filtre.")}
-<p class="pied-page">Les 150 dernières lignes. Le journal est effacé au bout de 3 ans.</p>`, "journal");
+${parJour.length ? parJour.map(([j, ls]) => html`<h2 class="jour">${titreJour(j)}</h2><div class="liste aeree">${ls.map((l) => details ? ligneJournal(l, maintenant) : ligneActivite(l, maintenant))}</div>`)
+    : vide("Rien ici pour l'instant.")}
+<p class="pied-page">Les 150 derniers événements. Tout est effacé au bout de 3 ans.</p>`, "journal");
 }
 
 // ---------------------------------------------------------------- Connaissances

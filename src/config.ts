@@ -29,6 +29,21 @@ const Schema = z.object({
   NB_SCRIPTS: z.coerce.number().int().min(1).max(6).default(3),
   MODELE_SCRIPTS: z.string().default("claude-sonnet-5-5"),
   EFFORT_SCRIPTS: Effort.default("medium"),
+  // Prospection FlashDevis : artisans du bâtiment créés récemment (clé gratuite de l'API Sirene de l'INSEE).
+  INSEE_SIRENE_CLE: z.string().optional(),
+  HEURE_PROSPECTION: z.coerce.number().int().min(0).max(23).default(10),
+  /** Jours de prospection (1 = lundi … 7 = dimanche), séparés par des virgules. */
+  JOURS_PROSPECTION: z.string().default("2,4")
+    .transform((s) => [...new Set(s.split(",").map((x) => Number(x.trim())).filter((n) => Number.isInteger(n) && n >= 1 && n <= 7))]),
+  NB_PROSPECTS: z.coerce.number().int().min(1).max(10).default(3),
+  PROSPECTION_AGE_MIN_JOURS: z.coerce.number().int().min(0).max(365).default(21),
+  PROSPECTION_AGE_MAX_JOURS: z.coerce.number().int().min(14).max(730).default(120),
+  /** Départements visés (« 75,92,93 ») ; vide : toute la France. */
+  PROSPECTION_DEPARTEMENTS: z.string().default("").transform((s) => s.split(",").map((x) => x.trim()).filter(Boolean)),
+  MODELE_PROSPECTION: z.string().default("claude-sonnet-5-5"),
+  EFFORT_PROSPECTION: Effort.default("medium"),
+  SIGNATURE_PROSPECTION: z.string().default("Adiel Sanga — Opsvera\ncontact@opsvera.fr").transform((s) => s.replace(/\\n/g, "\n")),
+
   JOUR_BILAN: z.coerce.number().int().min(1).max(7).default(5),
   HEURE_BILAN: z.coerce.number().int().min(0).max(23).default(17),
   EFFORT_BILAN: Effort.default("medium"),

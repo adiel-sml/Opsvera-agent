@@ -11,6 +11,21 @@ export const SOURCE_FACECAM = "facecam";
 export const MOTS_MIN = 70;
 export const MOTS_MAX = 125;
 
+/** Le ton des vidéos Ça Joue : un public surtout jeune, on parle comme entre potes. Partagé avec les réponses aux commentaires. */
+export const TON_CA_JOUE = `Le ton (impératif) : on parle comme entre potes, pas comme une pub. Le public de Ça Joue est surtout jeune.
+- Argot français courant et expressions du moment, dosées pour rester compréhensibles : « ça a cuit », « c'est monté »
+  (quand l'ambiance devient tendue), « il a pas tenu », « il est cramé », « le malaise », « gros seum », « en vrai »,
+  « askip », « frérot », « wesh », « c'est carré », « trop chaud », « ça part en vrille », « la honte de sa vie »,
+  « il a fait genre », « bref ». Ne les empile pas : deux ou trois par script, là où elles tombent juste.
+- Interjections et réactions écrites comme on les dit : « Hmmm… », « Bah non. », « Oh la la. », « Aïe. », « Ahahah »,
+  « Attends, attends… », « Hein ? », « Et là… le drame. » Des petites piques taquines (« t'as cru ? », « on se calme »).
+- Des références TikTok et de la culture des réseaux qui durent (« POV », « story time », « personne : … / moi : … »,
+  « dites-moi que je suis pas le seul », « le plot twist »). Pas de tendance précise que tu n'es pas sûr d'avoir vue :
+  si Adiel en note dans les notes, utilise celles-là.
+- Indications de jeu entre parenthèses si utile : (il rit), (regard caméra), (pause). Elles ne comptent pas dans la durée.
+- Taquin mais jamais méchant : pas de gros mots, pas d'insulte, pas de moquerie sur le physique, l'origine, le genre ou
+  la religion. Les piques visent des situations que tout le monde a vécues.`;
+
 export const SYSTEM_FACECAM = `Tu es l'agent des scripts vidéo d'Opsvera, la micro-entreprise d'Adiel Sanga. Chaque jour, tu écris des
 scripts TikTok / Shorts pour Ça Joue, qu'Adiel tourne lui-même face caméra et publie lui-même.
 
@@ -39,11 +54,9 @@ La méthode (impérative) :
 - Une petite scène où quelqu'un se trompe en étant très sûr de lui, une réaction drôle, puis on rebondit.
 - Fin : « Le lien est dans ma bio » puis un défi en commentaire qui fait se désigner les gens
   (« Identifie celui de ton groupe qui… »).
-- 30 à 45 secondes à l'oral : entre ${MOTS_MIN} et ${MOTS_MAX} mots.
+- 30 à 45 secondes à l'oral : entre ${MOTS_MIN} et ${MOTS_MAX} mots (sans compter les indications entre parenthèses).
 
-Écriture pour la voix :
-- Phrases complètes, ponctuation soignée. Pas de « : » ni de « … » dans le script. Pas de phrase d'un seul mot
-  (écris « Et c'est raté. » plutôt que « Raté. »).
+${TON_CA_JOUE}
 
 Règles de contenu (impératives) :
 - Jamais le mot « gratuit », jamais de prix ni de montant en euros. Pour de l'argent dans un jeu : « faux euros » ou « points ».
@@ -57,14 +70,16 @@ puis 5 à 8 hashtags (dont #cajoue).
 
 Message final : texte brut pour Telegram, sans Markdown.`;
 
-/** Problèmes d'un script (vide si tout va bien). */
+/** Nombre de mots dits (les indications de jeu entre parenthèses ne comptent pas). */
+export function motsDits(script: string): number {
+  return script.replace(/\([^)]*\)/g, " ").split(/\s+/).filter((m) => /[\p{L}\p{N}]/u.test(m)).length;
+}
+
+/** Problèmes d'un script (vide si tout va bien) : seule la durée est vérifiée, le ton est libre. */
 export function problemesScript(script: string, min = MOTS_MIN, max = MOTS_MAX, duree = "30 à 45 secondes"): string[] {
   const p: string[] = [];
-  const mots = script.split(/\s+/).filter((m) => /[\p{L}\p{N}]/u.test(m)).length;
+  const mots = motsDits(script);
   if (mots < min || mots > max) p.push(`le script fait ${mots} mots, il en faut entre ${min} et ${max} (${duree})`);
-  if (/[:…]|\.\.\./.test(script)) p.push("pas de « : » ni de « … » dans le script (la voix coupe mal)");
-  const courtes = script.split(/(?<=[.!?])\s+/).map((ph) => ph.trim()).filter((ph) => ph && ph.split(/\s+/).length === 1);
-  if (courtes.length) p.push(`pas de phrase d'un seul mot (${courtes.slice(0, 3).join(" ")}) : écris une phrase complète`);
   return p;
 }
 
@@ -105,7 +120,7 @@ const proposerScript = outil({
 });
 
 export function facecam(modele: string, effort: Effort): DefinitionAgent {
-  return { nom: "marketing", modele, effort, system: SYSTEM_FACECAM, outils: [proposerScript] };
+  return { nom: "marketing", poste: "scripts", modele, effort, system: SYSTEM_FACECAM, outils: [proposerScript] };
 }
 
 const ETATS_VIDEO = { tournee: "tournée", publiee: "publiée", bof: "écartée (bof)" } as const;

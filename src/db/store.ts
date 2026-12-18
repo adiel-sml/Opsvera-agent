@@ -72,6 +72,19 @@ export interface Connaissance {
   maj_le: Date;
 }
 
+export type StatutProspect = "propose" | "sans_email" | "envoye";
+
+export interface Prospect {
+  siren: string;
+  nom: string;
+  email: string | null;
+  statut: StatutProspect;
+  approbation_id: number | null;
+  details: Record<string, unknown>;
+  cree_le: Date;
+  maj_le: Date;
+}
+
 export interface Store {
   initialiser(): Promise<void>;
   fermer(): Promise<void>;
@@ -124,6 +137,18 @@ export interface Store {
    * propositions déjà décidées. Les notes (connaissances) et les propositions en attente sont gardées.
    */
   purger(avant: Date): Promise<Purge>;
+
+  /** Crée ou met à jour un prospect (une entreprise, par son SIREN). */
+  enregistrerProspect(p: {
+    siren: string; nom: string; email?: string | null; statut: StatutProspect; approbation_id?: number | null; details?: Record<string, unknown>;
+  }): Promise<void>;
+  /** Les prospects, les plus récents d'abord. */
+  listerProspects(limite?: number): Promise<Prospect[]>;
+  /** Parmi ces SIREN, ceux déjà étudiés. */
+  sirensConnus(sirens: string[]): Promise<Set<string>>;
+  /** Note qu'une adresse ne veut plus être contactée (sans effet si elle l'est déjà). */
+  ajouterOpposition(email: string): Promise<void>;
+  estOppose(email: string): Promise<boolean>;
 }
 
 export interface Purge {
@@ -131,6 +156,7 @@ export interface Purge {
   journal: number;
   approbations: number;
   echanges: number;
+  prospects: number;
 }
 
 /** Date du jour à Paris, au format AAAA-MM-JJ. */
@@ -322,7 +348,38 @@ export class PgStore implements Store {
       taches: await n(`DELETE FROM taches WHERE maj_le < $1`),
       journal: await n(`DELETE FROM journal WHERE cree_le < $1`),
       echanges: await n(`DELETE FROM echanges WHERE cree_le < $1`),
+      prospects: await n(`DELETE FROM prospects WHERE maj_le < $1`),
     };
+  }
+
+  async enregistrerProspect(p: {
+    siren: string; nom: string; email?: string | null; statut: StatutProspect; approbation_id?: number | null; details?: Record<string, unknown>;
+  }) {
+    await this.pool.query(
+      `INSERT INTO prospects (siren, nom, email, statut, approbation_id, details) VALUES ($1, $2, $3, $4, $5, $6)
+       ON CONFLICT (siren) DO UPDATE SET nom = EXCLUDED.nom, email = COALESCE(EXCLUDED.email, prospects.email),
+         statut = EXCLUDED.statut, approbation_id = COALESCE(EXCLUDED.approbation_id, prospects.approbation_id),
+         details = prospects.details || EXCLUDED.details, maj_le = now()`,
+      [p.siren, p.nom, p.email ?? null, p.statut, p.approbation_id ?? null, JSON.stringify(p.details ?? {})],
+    );
+  }
+
+  async listerProspects(limite = 200) {
+    return this.tous<Prospect>(`SELECT * FROM prospects ORDER BY maj_le DESC LIMIT $1`, [limite]);
+  }
+
+  async sirensConnus(sirens: string[]) {
+    if (!sirens.length) return new Set<string>();
+    const r = await this.tous<{ siren: string }>(`SELECT siren FROM prospects WHERE siren = ANY($1)`, [sirens]);
+    return new Set(r.map((x) => x.siren));
+  }
+
+  async ajouterOpposition(email: string) {
+    await this.pool.query(`INSERT INTO opposition (email) VALUES ($1) ON CONFLICT DO NOTHING`, [email.trim().toLowerCase()]);
+  }
+
+  async estOppose(email: string) {
+    return (await this.un(`SELECT 1 FROM opposition WHERE email = $1`, [email.trim().toLowerCase()])) !== null;
   }
 }
 
@@ -335,6 +392,8 @@ export class MemoireStore implements Store {
   echanges: Echange[] = [];
   parametres = new Map<string, unknown>();
   connaissances = new Map<string, Connaissance>();
+  prospects = new Map<string, Prospect>();
+  opposition = new Set<string>();
 
   async initialiser() {}
   async fermer() {}
@@ -516,12 +575,47 @@ export class MemoireStore implements Store {
     const t = garder(this.taches, (x) => x.maj_le < avant);
     const j = garder(this.journal, (x) => x.cree_le < avant);
     const e = garder(this.echanges, (x) => x.cree_le < avant);
+    let prospects = 0;
+    for (const [siren, p] of this.prospects) if (p.maj_le < avant) { this.prospects.delete(siren); prospects++; }
     this.approbations = a.reste;
     this.taches = t.reste;
     this.journal = j.reste;
     this.echanges = e.reste;
     const supprimees = new Set(this.taches.map((x) => x.id));
     for (const x of this.approbations) if (x.tache_id && !supprimees.has(x.tache_id)) x.tache_id = null;
-    return { approbations: a.n, taches: t.n, journal: j.n, echanges: e.n };
+    return { approbations: a.n, taches: t.n, journal: j.n, echanges: e.n, prospects };
+  }
+
+  async enregistrerProspect(p: {
+    siren: string; nom: string; email?: string | null; statut: StatutProspect; approbation_id?: number | null; details?: Record<string, unknown>;
+  }) {
+    const avant = this.prospects.get(p.siren);
+    const maintenant = new Date();
+    this.prospects.set(p.siren, {
+      siren: p.siren,
+      nom: p.nom,
+      email: p.email ?? avant?.email ?? null,
+      statut: p.statut,
+      approbation_id: p.approbation_id ?? avant?.approbation_id ?? null,
+      details: { ...avant?.details, ...p.details },
+      cree_le: avant?.cree_le ?? maintenant,
+      maj_le: maintenant,
+    });
+  }
+
+  async listerProspects(limite = 200) {
+    return [...this.prospects.values()].sort((a, b) => b.maj_le.getTime() - a.maj_le.getTime()).slice(0, limite).map((p) => ({ ...p }));
+  }
+
+  async sirensConnus(sirens: string[]) {
+    return new Set(sirens.filter((s) => this.prospects.has(s)));
+  }
+
+  async ajouterOpposition(email: string) {
+    this.opposition.add(email.trim().toLowerCase());
+  }
+
+  async estOppose(email: string) {
+    return this.opposition.has(email.trim().toLowerCase());
   }
 }

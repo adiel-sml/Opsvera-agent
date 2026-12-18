@@ -3,7 +3,7 @@ import { test } from "node:test";
 import { executerAgent } from "../src/agents/boucle.js";
 import { directeur } from "../src/agents/directeur.js";
 import { commentaires } from "../src/agents/commentaires.js";
-import { facecam, problemesScript, resultats } from "../src/agents/facecam.js";
+import { facecam, motsDits, problemesScript, resultats } from "../src/agents/facecam.js";
 import { Bot } from "../src/canaux/bot.js";
 import { MemoireStore } from "../src/db/store.js";
 import { creerReponseCommentaire, creerScriptsJour, preparerEntreeScripts } from "../src/scriptsJour.js";
@@ -28,12 +28,11 @@ const script = (extra: Record<string, unknown> = {}) => ({
   ...extra,
 });
 
-test("vérification d'un script : longueur, « : », « … », phrases d'un mot", () => {
+test("vérification d'un script : seule la durée compte, les indications de jeu ne comptent pas", () => {
   assert.deepEqual(problemesScript(SCRIPT), []);
   assert.match(problemesScript("Trop court.").join(), /2 mots/);
-  assert.match(problemesScript(`${SCRIPT} Voilà : la suite.`).join(), /« : »/);
-  assert.match(problemesScript(`${SCRIPT} Et puis…`).join(), /« … »/);
-  assert.match(problemesScript(`${SCRIPT} Raté.`).join(), /un seul mot \(Raté\.\)/);
+  assert.deepEqual(problemesScript(`Hmmm… POV : ${SCRIPT} Cuit. (il rit et regarde la caméra longuement)`), []);
+  assert.equal(motsDits("Bah non. (il rit fort) Ça a cuit."), 5);
 });
 
 test("scripts du jour : chaque script devient une tâche, un script hors règles est refusé", async () => {

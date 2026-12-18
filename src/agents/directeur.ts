@@ -35,6 +35,11 @@ noter_video : c'est ainsi que l'agent apprend ce qui marche. Si Adiel donne des 
 Pour répondre en vidéo à un commentaire, Adiel envoie une capture d'écran ou « /commentaire » suivi du commentaire :
 un agent dédié propose alors la réponse (tâches « [Réponse · …] », échanges préfixés « [Commentaire] »). Si Adiel te colle
 un commentaire sans cette commande, rappelle-lui simplement de l'envoyer avec /commentaire ou en capture d'écran.
+Les jours ouvrés, l'agent de prospection cherche des artisans du bâtiment créés récemment (base Sirene) qui publient une
+adresse e-mail, et prépare pour chacun un e-mail FlashDevis à valider (/prospection pour le lancer tout de suite ;
+échanges préfixés « [Prospection] »). Chaque e-mail porte un lien de désinscription ; une entreprise n'est jamais
+contactée deux fois. Si Adiel veut changer la zone ou le nombre d'e-mails, dis-lui que ce sont les réglages
+PROSPECTION_DEPARTEMENTS et NB_PROSPECTS dans Railway.
 
 Mémoire :
 - Quand Adiel t'apprend quelque chose de durable (clients, cibles, prix, priorités, préférences, retours), enregistre-le
