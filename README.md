@@ -41,6 +41,12 @@ Le plan complet (agents, règles, étapes) est dans [docs/plan.md](docs/plan.md)
 - tu reçois sur Telegram ce qui a changé (nouveau jeu, prix modifié…), et une alerte si un dépôt n'a pas pu être lu ;
 - la commande `/actualiser` relit tout de suite.
 
+**Tableau de bord web :**
+- envoie `/tableau` au bot : il te répond un lien personnel, valable 10 minutes et une seule fois ;
+- tu y vois la dépense IA par jour et par agent, les tâches, les propositions, le journal et ce que savent les agents ;
+- la session dure 30 jours sur ton téléphone ou ton ordinateur ; « Se déconnecter » la ferme. Le tableau ne fait que
+  montrer : les validations restent sur Telegram.
+
 ## Ce qu'il te faut
 
 1. **Une clé API Anthropic** : sur [console.anthropic.com](https://console.anthropic.com), crée un compte (ce n'est pas
@@ -135,6 +141,7 @@ cd opsvera-agent && git pull && docker compose up -d --build
 | `/brief` | Le brief du matin, tout de suite |
 | `/idees` | Des idées de publications, tout de suite |
 | `/actualiser` | Relire le code des applis pour mettre à jour ce que savent les agents |
+| `/tableau` | Lien vers le tableau de bord web (10 minutes, une seule fois) |
 | `/aide` | Rappel des commandes |
 
 ## Sécurité
@@ -150,6 +157,9 @@ cd opsvera-agent && git pull && docker compose up -d --build
   jamais comme des ordres.
 - **L'entrée web du hub** (`/entrees/contact`) n'accepte que les requêtes signées avec `HUB_SECRET`. Sans cette variable,
   elle reste fermée. La réponse que prépare le Commercial ne peut viser que l'adresse du visiteur.
+- **Le tableau de bord** ne s'ouvre qu'avec un lien envoyé par le bot au seul compte lié. Le hub ne garde que l'empreinte
+  (SHA-256) des liens et des sessions ; le cookie est `HttpOnly`, `Secure`, `SameSite=Strict`. Les pages n'ont aucun
+  JavaScript et interdisent tout contenu extérieur.
 
 ## Coûts et garde-fous
 

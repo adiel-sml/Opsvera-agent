@@ -13,6 +13,7 @@ Commandes :
 /attente : les actions qui attendent ta validation
 /brief : le brief du matin, tout de suite
 /idees : des idées de publications, tout de suite
+/tableau : un lien pour ouvrir le tableau de bord
 /actualiser : relire le code des applis pour mettre à jour ce que savent les agents
 /cout : la dépense IA du jour
 /aide : ce message`;
@@ -29,6 +30,8 @@ export interface DependancesBot {
   idees?: () => Promise<string[]>;
   /** Relit le code des applis (veille) et renvoie le compte rendu. */
   actualiser?: () => Promise<string>;
+  /** Crée un lien de connexion au tableau de bord. */
+  lienTableau?: () => Promise<string>;
   proprietaireFixe?: number;
   budgetJourUsd: number;
 }
@@ -133,6 +136,17 @@ export class Bot {
       }
       await this.d.api.ecrit(m.chat.id);
       for (const t of await this.d.idees()) await this.d.api.envoyer(m.chat.id, t);
+      return;
+    }
+    if (texte.startsWith("/tableau")) {
+      if (!this.d.lienTableau) {
+        await this.d.api.envoyer(m.chat.id, "Le tableau de bord n'est pas disponible (adresse publique du hub inconnue).");
+        return;
+      }
+      await this.d.api.envoyer(
+        m.chat.id,
+        `Ton lien vers le tableau de bord (valable 10 minutes, une seule fois) :\n${await this.d.lienTableau()}\n\nNe le transfère à personne.`,
+      );
       return;
     }
     if (texte.startsWith("/actualiser")) {

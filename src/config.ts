@@ -45,6 +45,10 @@ const Schema = z.object({
   PORT: z.coerce.number().int().min(1).max(65535).default(8080),
   HUB_SECRET: z.string().min(32, "doit faire au moins 32 caractères").optional(),
 
+  // Adresse publique du hub, pour les liens du tableau de bord. Sur Railway, RAILWAY_PUBLIC_DOMAIN suffit.
+  URL_PUBLIQUE: z.url().optional(),
+  RAILWAY_PUBLIC_DOMAIN: z.string().optional(),
+
   // Garde-fous
   BUDGET_JOUR_USD: z.coerce.number().positive().default(1),
   MAX_TOURS: z.coerce.number().int().min(1).max(50).default(10),
@@ -56,6 +60,13 @@ const Schema = z.object({
 });
 
 export type Config = z.infer<typeof Schema>;
+
+/** Adresse publique du hub (sans « / » final), ou undefined si elle n'est pas connue. */
+export function urlPublique(c: Config): string | undefined {
+  if (c.URL_PUBLIQUE) return c.URL_PUBLIQUE.replace(/\/+$/, "");
+  if (c.RAILWAY_PUBLIC_DOMAIN) return `https://${c.RAILWAY_PUBLIC_DOMAIN}`;
+  return undefined;
+}
 
 export function lireConfig(env: NodeJS.ProcessEnv = process.env): Config {
   // Une variable vide dans .env (« BREVO_API_KEY= ») compte comme absente.

@@ -51,4 +51,4 @@ Chaque agent est défini par ses instructions, ses outils, ses droits et son mod
 | **2** ✅ | Agent Commercial + messages du formulaire de contact du site | Un message reçu produit un résumé et un brouillon de réponse à valider |
 | **3** ✅ | Agent Finance (Stripe en lecture seule) + brief du matin | Chaque matin : CA, abonnements, échéances, messages à traiter |
 | **4** ✅ | Agent Marketing : idées de publications chaque semaine (bilan hebdomadaire : plus tard) | Propositions de posts chaque semaine |
-| **5** | Tableau de bord web, mise en ligne durable | Le hub tourne 24 h/24, avec une vue de l'historique |
+| **5** ✅ | Tableau de bord web (lien par `/tableau`), mise en ligne durable sur Railway | Le hub tourne 24 h/24, avec une vue de l'historique |
