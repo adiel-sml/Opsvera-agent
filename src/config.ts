@@ -24,6 +24,11 @@ const Schema = z.object({
   // Idées de publications : jour (1 = lundi … 7 = dimanche) et heure, heure de Paris
   JOUR_IDEES: z.coerce.number().int().min(1).max(7).default(1),
   HEURE_IDEES: z.coerce.number().int().min(0).max(23).default(9),
+  // Scripts facecam Ça Joue : chaque jour à cette heure (heure de Paris), ce nombre de scripts
+  HEURE_SCRIPTS: z.coerce.number().int().min(0).max(23).default(9),
+  NB_SCRIPTS: z.coerce.number().int().min(1).max(6).default(3),
+  MODELE_SCRIPTS: z.string().default("claude-sonnet-5-5"),
+  EFFORT_SCRIPTS: Effort.default("medium"),
   JOUR_BILAN: z.coerce.number().int().min(1).max(7).default(5),
   HEURE_BILAN: z.coerce.number().int().min(0).max(23).default(17),
   EFFORT_BILAN: Effort.default("medium"),

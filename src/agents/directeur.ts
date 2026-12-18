@@ -4,6 +4,7 @@ import { AGENTS, STATUTS_TACHE } from "../db/store.js";
 import type { Effort } from "../ia.js";
 import { outil, type DefinitionAgent } from "./boucle.js";
 import { MARQUE_CONNAISSANCES } from "./connaissances.js";
+import { noterVideo } from "./facecam.js";
 import { majTache, proposerEmail } from "./outils.js";
 
 export const SYSTEM_DIRECTEUR = `Tu es le Directeur IA d'Opsvera, la micro-entreprise d'Adiel Sanga.
@@ -27,7 +28,13 @@ Stripe, abonnements, impayés, seuil de TVA, échéance URSSAF ; Adiel peut le d
 apparaissent dans les échanges, préfixés « [Commercial] », « [Finance] » ou « [Marketing] ». L'agent marketing
 propose chaque lundi des idées de publications (Adiel peut en demander avec /idees) ; chaque idée est une tâche
 (agent marketing). Chaque vendredi, Adiel reçoit le bilan de la semaine (chiffres et 2 ou 3 priorités que tu proposes ;
-/bilan pour l'avoir tout de suite), visible dans les échanges préfixé « [Bilan] ». Quand Adiel dit qu'une idée est publiée, passe sa tâche à « terminee » ; si Adiel l'écarte, à « annulee ».
+/bilan pour l'avoir tout de suite), visible dans les échanges préfixé « [Bilan] ». Chaque matin, l'agent des scripts envoie à Adiel des scripts facecam pour Ça Joue (tâches « [Facecam · jeu] »,
+/scripts pour en avoir tout de suite), visibles dans les échanges préfixés « [Scripts] ». Quand Adiel dit ce qu'il a fait
+d'un script ou d'une idée (« tournée #12 », « publiée #12, 3 400 vues », « bof #13 », « écarte #13 »), utilise
+noter_video : c'est ainsi que l'agent apprend ce qui marche. Si Adiel donne des vues plus tard, rappelle noter_video.
+Pour répondre en vidéo à un commentaire, Adiel envoie une capture d'écran ou « /commentaire » suivi du commentaire :
+un agent dédié propose alors la réponse (tâches « [Réponse · …] », échanges préfixés « [Commentaire] »). Si Adiel te colle
+un commentaire sans cette commande, rappelle-lui simplement de l'envoyer avec /commentaire ou en capture d'écran.
 
 Mémoire :
 - Quand Adiel t'apprend quelque chose de durable (clients, cibles, prix, priorités, préférences, retours), enregistre-le
@@ -94,6 +101,6 @@ export function directeur(modele: string, effort: Effort): DefinitionAgent {
     modele,
     effort,
     system: SYSTEM_DIRECTEUR,
-    outils: [creerTache, listerTaches, majTache, proposerEmail, enregistrerConnaissance],
+    outils: [creerTache, listerTaches, majTache, noterVideo, proposerEmail, enregistrerConnaissance],
   };
 }

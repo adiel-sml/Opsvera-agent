@@ -41,6 +41,20 @@ Le plan complet (agents, règles, étapes) est dans [docs/plan.md](docs/plan.md)
 - tu reçois sur Telegram ce qui a changé (nouveau jeu, prix modifié…), et une alerte si un dépôt n'a pas pu être lu ;
 - la commande `/actualiser` relit tout de suite.
 
+**Scripts facecam Ça Joue :**
+- chaque jour à 9 h, 3 scripts TikTok / Shorts de 30 à 45 secondes à lire face caméra, un par message : accroche ciblée,
+  texte complet, plans, public visé, description et hashtags. Rien n'est publié : Adiel tourne et publie lui-même ;
+- chaque script est vérifié (règles de contenu Ça Joue, longueur, écriture pour la voix) et devient une tâche ;
+- après le tournage, dire au bot « tournée #12 », « publiée #12, 3 400 vues » ou « bof #13 » : l'agent s'en sert
+  pour refaire ce qui marche ;
+- la commande `/scripts` les envoie tout de suite.
+
+**Réponses aux commentaires :**
+- envoyer au bot une capture d'écran d'un commentaire, ou « /commentaire » suivi du commentaire (avec « #12 » pour
+  préciser la vidéo) ;
+- l'agent choisit : réponse vidéo de 15 à 30 secondes à tourner (texte, plans, réponse écrite), simple réponse écrite,
+  ou ne pas répondre (trolls, sujets glissants). Mêmes règles de contenu que les scripts ; rien n'est publié.
+
 **Bilan du vendredi :**
 - chaque vendredi à 17 h, le bilan des 7 derniers jours : argent encaissé et abonnements (Stripe), messages du site et
   réponses envoyées, tâches, idées de publications, dépense IA, comparés à la semaine d'avant ;
@@ -146,6 +160,8 @@ cd opsvera-agent && git pull && docker compose up -d --build
 | `/cout` | Dépense IA du jour |
 | `/brief` | Le brief du matin, tout de suite |
 | `/idees` | Des idées de publications, tout de suite |
+| `/scripts` | Les scripts facecam Ça Joue du jour, tout de suite |
+| `/commentaire …` | La réponse à un commentaire (ou envoyer une capture d'écran) |
 | `/bilan` | Le bilan de la semaine, tout de suite |
 | `/actualiser` | Relire le code des applis pour mettre à jour ce que savent les agents |
 | `/tableau` | Lien vers le tableau de bord web (10 minutes, une seule fois) |

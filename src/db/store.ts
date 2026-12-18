@@ -78,6 +78,7 @@ export interface Store {
 
   creerTache(t: { titre: string; description?: string; agent?: NomAgent; source?: string }): Promise<Tache>;
   majTache(id: number, maj: { statut?: StatutTache; description?: string }): Promise<Tache | null>;
+  getTache(id: number): Promise<Tache | null>;
   listerTaches(filtre?: { statut?: StatutTache; limite?: number }): Promise<Tache[]>;
 
   journaliser(e: EntreeJournal): Promise<void>;
@@ -168,6 +169,10 @@ export class PgStore implements Store {
       `INSERT INTO taches (titre, description, agent, source) VALUES ($1, $2, $3, $4) RETURNING *`,
       [t.titre, t.description ?? "", t.agent ?? "directeur", t.source ?? "directeur"],
     ))!;
+  }
+
+  async getTache(id: number) {
+    return this.un<Tache>(`SELECT * FROM taches WHERE id = $1`, [id]);
   }
 
   async majTache(id: number, maj: { statut?: StatutTache; description?: string }) {
@@ -348,6 +353,11 @@ export class MemoireStore implements Store {
     };
     this.taches.push(tache);
     return { ...tache };
+  }
+
+  async getTache(id: number) {
+    const t = this.taches.find((x) => x.id === id);
+    return t ? { ...t } : null;
   }
 
   async majTache(id: number, maj: { statut?: StatutTache; description?: string }) {

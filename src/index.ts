@@ -16,6 +16,9 @@ import { IaClaude } from "./ia.js";
 import { demarrerPlanificateur, tacheNettoyage } from "./planificateur.js";
 import { GitHubLecture } from "./github.js";
 import { creerIdeesSemaine } from "./semaine.js";
+import { creerReponseCommentaire, creerScriptsJour } from "./scriptsJour.js";
+import { commentaires } from "./agents/commentaires.js";
+import { facecam } from "./agents/facecam.js";
 import { creerVeille, resumeVeille } from "./veille.js";
 import { creerLien } from "./web/acces.js";
 import { StripeLecture } from "./stripe.js";
@@ -62,6 +65,10 @@ async function main() {
   const bilan = creerBilan({
     ia, store, stripe: stripe.relie ? stripe : undefined, directeur: bilanDirecteur(cfg.MODELE_DIRECTEUR, cfg.EFFORT_BILAN), limites,
   });
+  const scripts = creerScriptsJour({
+    ia, store, agent: facecam(cfg.MODELE_SCRIPTS, cfg.EFFORT_SCRIPTS), limites, nombre: cfg.NB_SCRIPTS,
+  });
+  const commentaire = creerReponseCommentaire({ ia, store, agent: commentaires(cfg.MODELE_SCRIPTS, cfg.EFFORT_SCRIPTS), limites });
   const idees = creerIdeesSemaine({ ia, store, marketing: marketing(cfg.MODELE_MARKETING, cfg.EFFORT_MARKETING), limites });
   const veille = creerVeille({
     ia, store, github: cfg.GITHUB_TOKEN ? new GitHubLecture(cfg.GITHUB_TOKEN) : undefined,
@@ -77,7 +84,7 @@ async function main() {
   const adresse = urlPublique(cfg);
   const lienTableau = adresse ? async () => `${adresse}/connexion?jeton=${await creerLien(store)}` : undefined;
   bot = new Bot({
-    api, store, actions, gererDemande, brief, idees, bilan, actualiser, lienTableau,
+    api, store, actions, gererDemande, brief, idees, scripts, commentaire, bilan, actualiser, lienTableau,
     proprietaireFixe: cfg.TELEGRAM_PROPRIETAIRE_ID, budgetJourUsd: cfg.BUDGET_JOUR_USD,
   });
 
@@ -123,6 +130,7 @@ async function main() {
     : "GITHUB_TOKEN absente : les connaissances des applis ne se mettent pas à jour toutes seules.");
   const JOURS = ["lundi", "mardi", "mercredi", "jeudi", "vendredi", "samedi", "dimanche"];
   console.log(`Idées de publications le ${JOURS[cfg.JOUR_IDEES - 1]} à ${cfg.HEURE_IDEES} h (agent Marketing : ${cfg.MODELE_MARKETING}).`);
+  console.log(`${cfg.NB_SCRIPTS} scripts facecam Ça Joue chaque jour à ${cfg.HEURE_SCRIPTS} h (${cfg.MODELE_SCRIPTS}).`);
   console.log(`Bilan de la semaine le ${JOURS[cfg.JOUR_BILAN - 1]} à ${cfg.HEURE_BILAN} h (Directeur : ${cfg.MODELE_DIRECTEUR}).`);
   if (!cfg.BREVO_API_KEY) console.log("BREVO_API_KEY absente : les e-mails validés ne pourront pas partir.");
 
@@ -140,6 +148,7 @@ async function main() {
         },
       },
       { nom: "brief", heure: cfg.HEURE_BRIEF, executer: async (m) => bot.prevenir(await brief(m)) },
+      { nom: "scripts", heure: cfg.HEURE_SCRIPTS, executer: async (m) => bot.prevenirTous(await scripts(m)) },
       { nom: "bilan", heure: cfg.HEURE_BILAN, jours: [cfg.JOUR_BILAN], executer: async (m) => bot.prevenir(await bilan(m)) },
       { nom: "idees", heure: cfg.HEURE_IDEES, jours: [cfg.JOUR_IDEES], executer: async (m) => bot.prevenirTous(await idees(m)) },
     ],
