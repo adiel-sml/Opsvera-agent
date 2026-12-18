@@ -98,3 +98,20 @@ test("planificateur : une tâche hebdomadaire ne tourne que le bon jour", async 
   await verifierTaches(store, taches, new Date("2026-12-28T08:10:00Z")); // lundi suivant
   assert.deepEqual(jours, ["2026-12-21", "2026-12-28"]);
 });
+
+test("idées à la demande : 5 idées en attente, on les rappelle sans appeler l'IA ; « /idees encore » en écrit quand même", async () => {
+  const { creerIdeesSemaine } = await import("../src/semaine.js");
+  const { marketing } = await import("../src/agents/marketing.js");
+  const { MemoireStore } = await import("../src/db/store.js");
+  const { FauxClaude, texte } = await import("./aides.js");
+  const store = new MemoireStore();
+  for (let i = 0; i < 5; i++) await store.creerTache({ titre: `[Instagram · Ça Joue] Idée ${i}`, description: "x", agent: "marketing", source: "marketing" });
+  const ia = new FauxClaude([texte("Pas d'idée cette fois.")]);
+  const idees = creerIdeesSemaine({ ia, store, marketing: marketing("m", "medium"), limites: { budgetJourUsd: 1, maxTours: 3 } });
+  const rappel = await idees();
+  assert.equal(ia.requetes.length, 0);
+  assert.match(rappel[0], /déjà 5 idées pas encore faites/);
+  assert.match(rappel[0], /\/idees encore/);
+  await idees(new Date(), true);
+  assert.equal(ia.requetes.length, 1);
+});

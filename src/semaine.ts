@@ -6,6 +6,8 @@ import type { Store } from "./db/store.js";
 import type { Ia } from "./ia.js";
 
 const NB_IDEES_PASSEES = 40;
+/** Au-delà de ce nombre d'idées pas encore faites, on les rappelle au lieu de payer pour en écrire d'autres. */
+export const IDEES_EN_ATTENTE_MAX = 5;
 
 export async function preparerEntreeIdees(store: Store, maintenant = new Date()): Promise<string> {
   const date = new Intl.DateTimeFormat("fr-FR", { timeZone: "Europe/Paris", dateStyle: "full" }).format(maintenant);
@@ -28,7 +30,16 @@ ${memoire}`;
 
 /** Lance l'agent Marketing et renvoie les messages à envoyer à Adiel, dans l'ordre. */
 export function creerIdeesSemaine(p: { ia: Ia; store: Store; marketing: DefinitionAgent; limites: Limites }) {
-  return async (maintenant = new Date()): Promise<string[]> => {
+  return async (maintenant = new Date(), encore = false): Promise<string[]> => {
+    const ouvertes = (await p.store.listerTaches({ limite: 500 }))
+      .filter((t) => t.source === SOURCE_MARKETING && (t.statut === "a_faire" || t.statut === "en_cours"));
+    if (!encore && ouvertes.length >= IDEES_EN_ATTENTE_MAX) {
+      return [
+        `📣 Tu as déjà ${ouvertes.length} idées pas encore faites, je n'en écris pas d'autres pour ne pas dépenser pour rien :\n\n`
+        + ouvertes.slice(0, 10).map((t) => `#${t.id} ${t.titre}`).join("\n")
+        + "\n\nDis au Directeur « publiée #12 » ou « écarte #13 » pour faire le tri, ou envoie « /idees encore » pour en avoir quand même.",
+      ];
+    }
     const avant = new Set((await p.store.listerTaches({ limite: 500 })).map((t) => t.id));
     let mot: string;
     try {

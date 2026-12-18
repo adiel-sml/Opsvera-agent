@@ -2,6 +2,7 @@
 // qui en tire quelques actions concrètes (corrections, pages ou articles à écrire). Il ne modifie aucun site :
 // chaque action devient une tâche qu'Adiel reprend (ou non).
 import { executerAgent, type Limites } from "./agents/boucle.js";
+import { SOURCE_RAPPORTEUR } from "./agents/rapporteur.js";
 import { seo, SOURCE_SEO } from "./agents/seo.js";
 import { texteBrut } from "./canaux/bot.js";
 import type { Store } from "./db/store.js";
@@ -187,7 +188,10 @@ export function formaterAudit(a: AuditSite, avant?: string[]): string {
 
 export async function preparerEntreeSeo(store: Store, audits: string, maintenant = new Date()): Promise<string> {
   const date = new Intl.DateTimeFormat("fr-FR", { timeZone: "Europe/Paris", dateStyle: "full" }).format(maintenant);
-  const passees = (await store.listerTaches({ limite: 500 }))
+  const taches = await store.listerTaches({ limite: 500 });
+  const trouvailles = taches.filter((t) => t.source === SOURCE_RAPPORTEUR).slice(0, 10)
+    .map((t) => `- ${t.titre} : ${t.description.split("\n")[0].slice(0, 300)}`);
+  const passees = taches
     .filter((t) => t.source === SOURCE_SEO)
     .slice(0, 30)
     .map((t) => `- ${t.titre} (${t.statut === "terminee" ? "faite" : t.statut === "annulee" ? "écartée" : "pas encore faite"})`);
@@ -198,6 +202,9 @@ Nous sommes le ${date}.
 
 Contrôle technique des sites, fait ce matin :
 ${audits}
+
+Dernières trouvailles du rapporteur d'affaires :
+${trouvailles.length ? trouvailles.join("\n") : "(aucune pour l'instant)"}
 
 Actions déjà proposées (les plus récentes d'abord) :
 ${passees.length ? passees.join("\n") : "(aucune pour l'instant)"}
@@ -215,12 +222,31 @@ export interface ReglagesSeo {
 
 /** Lance le contrôle des sites puis l'agent SEO ; renvoie les messages pour Adiel, dans l'ordre. */
 export function creerSeo(p: { ia: Ia; store: Store; limites: Limites; reglages: ReglagesSeo; fetch?: typeof fetch }) {
-  return async (maintenant = new Date()): Promise<string[]> => {
+  return async (maintenant = new Date(), force = false): Promise<string[]> => {
     const f = p.fetch ?? fetch;
     const avant = (await p.store.getParametre<Record<string, string[]>>(CLE_PROBLEMES)) ?? {};
     const audits = await Promise.all(p.reglages.sites.map((s) => auditerSite(s, f)));
     await p.store.setParametre(CLE_PROBLEMES, Object.fromEntries(audits.map((a) => [a.site, a.problemes])));
     const texteAudits = audits.map((a) => formaterAudit(a, avant[a.site])).join("\n\n");
+    const bilanSites = audits.map((a) => {
+      const hote = new URL(a.site).hostname;
+      const nouveaux = avant[a.site] ? a.problemes.filter((x) => !avant[a.site].includes(x)).length : 0;
+      return `- ${hote} : ${!a.joignable ? "ne répond pas ⚠️" : a.problemes.length ? `${a.problemes.length} point(s) à revoir${nouveaux ? `, dont ${nouveaux} nouveau(x)` : ""}` : "rien à signaler ✅"}`;
+    }).join("\n");
+
+    // Rien de nouveau et des actions encore à faire : on ne paie pas l'IA pour en écrire d'autres.
+    const nouveauxTotal = audits.reduce((s, a) => s + (avant[a.site] ? a.problemes.filter((x) => !avant[a.site].includes(x)).length : 0), 0);
+    const ouvertes = (await p.store.listerTaches({ limite: 500 }))
+      .filter((t) => t.source === SOURCE_SEO && (t.statut === "a_faire" || t.statut === "en_cours"));
+    if (!force && nouveauxTotal === 0 && ouvertes.length > 0 && audits.every((a) => a.joignable)) {
+      return [
+        `🔍 Référencement de la semaine · coût 0,00 $\n\nContrôle des sites :\n${bilanSites}\n\n`
+        + `Rien de nouveau, et ${ouvertes.length} action${ouvertes.length > 1 ? "s" : ""} de référencement ${ouvertes.length > 1 ? "attendent" : "attend"} encore :\n`
+        + ouvertes.slice(0, 8).map((t) => `#${t.id} ${t.titre}`).join("\n")
+        + "\n\nJe n'en propose pas d'autres pour ne pas dépenser pour rien. Dis « faite #12 » ou « écarte #12 » au Directeur, "
+        + "ou envoie « /seo encore » pour de nouvelles idées quand même.",
+      ];
+    }
 
     const deja = new Set((await p.store.listerTaches({ limite: 500 })).map((t) => t.id));
     let mot: string;
@@ -244,11 +270,6 @@ export function creerSeo(p: { ia: Ia; store: Store; limites: Limites; reglages: 
     const actions = (await p.store.listerTaches({ limite: 500 }))
       .filter((t) => t.source === SOURCE_SEO && !deja.has(t.id))
       .sort((a, b) => a.id - b.id);
-    const bilanSites = audits.map((a) => {
-      const hote = new URL(a.site).hostname;
-      const nouveaux = avant[a.site] ? a.problemes.filter((x) => !avant[a.site].includes(x)).length : 0;
-      return `- ${hote} : ${!a.joignable ? "ne répond pas ⚠️" : a.problemes.length ? `${a.problemes.length} point(s) à revoir${nouveaux ? `, dont ${nouveaux} nouveau(x)` : ""}` : "rien à signaler ✅"}`;
-    }).join("\n");
     const messages = [
       `🔍 Référencement de la semaine · coût ${cout.toFixed(2)} $\n\nContrôle des sites :\n${bilanSites}\n\n${mot}`,
       ...actions.map((t) => `#${t.id} ${t.titre}\n\n${t.description}`),

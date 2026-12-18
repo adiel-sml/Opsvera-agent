@@ -94,7 +94,7 @@ export const POSTES: Poste[] = [
   { id: "commentaires", nom: "Réponses aux commentaires", pole: "Marketing", journal: "commentaires", sources: ["commentaire"],
     role: "Transforme un commentaire (ou sa capture) en réponse vidéo ou écrite, dans le ton de Ça Joue." },
   { id: "marketing", nom: "Idées de la semaine", pole: "Marketing", journal: "marketing", sources: ["marketing"],
-    role: "Chaque lundi, des idées de publications pour Instagram, LinkedIn et les autres réseaux." },
+    role: "À la demande (/idees) : des idées de publications pour Instagram, LinkedIn et les autres réseaux." },
   { id: "seo", nom: "Référencement (SEO)", pole: "Marketing", journal: "seo", sources: ["seo"],
     role: "Chaque semaine, contrôle tes sites et propose quoi corriger ou écrire pour mieux sortir sur Google." },
   { id: "pub", nom: "Publicité", pole: "Marketing", journal: "pub", sources: ["pub"],
@@ -735,7 +735,7 @@ const HORAIRES_DEFAUT: Record<string, string> = {
   pub: "Le dimanche à 11 h, ou avec /pub",
   scripts: "Chaque jour à 9 h, ou avec /scripts",
   commentaires: "Quand tu envoies un commentaire (/commentaire ou capture d'écran)",
-  marketing: "Le lundi à 9 h, ou avec /idees",
+  marketing: "À la demande seulement, avec /idees",
   finance: "Chaque jour à 8 h, ou avec /brief",
   veille: "Chaque nuit à 4 h, ou avec /actualiser",
 };
