@@ -95,8 +95,8 @@ export const POSTES: Poste[] = [
     role: "Transforme un commentaire (ou sa capture) en réponse vidéo ou écrite, dans le ton de Ça Joue." },
   { id: "marketing", nom: "Idées de la semaine", pole: "Marketing", journal: "marketing", sources: ["marketing"],
     role: "Chaque lundi, des idées de publications pour Instagram, LinkedIn et les autres réseaux." },
-  { id: "seo", nom: "Référencement (SEO)", pole: "Marketing", journal: "seo", bientot: true,
-    role: "Faire monter tes sites sur Google : vérifications, recherches qui montent, articles à publier." },
+  { id: "seo", nom: "Référencement (SEO)", pole: "Marketing", journal: "seo", sources: ["seo"],
+    role: "Chaque semaine, contrôle tes sites et propose quoi corriger ou écrire pour mieux sortir sur Google." },
   { id: "pub", nom: "Publicité", pole: "Marketing", journal: "pub", bientot: true,
     role: "Proposer quelle vidéo booster, pour qui et avec quel budget. Rien n'est dépensé sans ton accord." },
   { id: "finance", nom: "Brief du matin", pole: "Finance", journal: "finance",
@@ -670,6 +670,8 @@ function resultatsPoste(p: Poste, d: DonneesEquipe, lignes: LigneJournal[], main
       ];
     case "marketing":
       return [["Idées proposées", n(taches.length)], ["Publiées", n(publiees)]];
+    case "seo":
+      return [["Actions proposées", n(taches.length)], ["Faites", n(publiees)], ["Écartées", n(taches.filter((t) => t.statut === "annulee").length)]];
     case "finance":
       return [["Briefs préparés", n(executions)]];
     case "veille":
@@ -682,6 +684,7 @@ function resultatsPoste(p: Poste, d: DonneesEquipe, lignes: LigneJournal[], main
 const NOTE_ARGENT: Record<string, string> = {
   commercial: "Les ventes ne sont pas encore reliées à un agent : l'argent encaissé est dans le brief du matin et le bilan du vendredi.",
   prospection: "Quand un artisan répond ou s'abonne, dis-le au Directeur : il le note. Les ventes ne sont pas encore reliées automatiquement.",
+  seo: "L'effet sur Google se voit en semaines. Pour mesurer les visites venues de Google, il faudra relier la Search Console (plus tard).",
   scripts: "Note tes vues au bot (« publiée #12, 3 400 vues ») : c'est ce qui mesure ce que rapporte cet agent.",
   commentaires: "Note tes vues au bot (« publiée #12, 3 400 vues ») : c'est ce qui mesure ce que rapporte cet agent.",
 };
@@ -713,7 +716,8 @@ ${POSTES.filter((p) => p.pole === pole && p.id !== "directeur").map((p) => carte
 const HORAIRES_DEFAUT: Record<string, string> = {
   directeur: "À chaque message sur Telegram, et le vendredi à 17 h pour le bilan",
   commercial: "À chaque message du formulaire du site",
-  prospection: "Le mardi et le jeudi à 10 h, ou avec /prospection",
+  prospection: "Le vendredi à 17 h, ou avec /prospection",
+  seo: "Le mercredi à 11 h, ou avec /seo",
   scripts: "Chaque jour à 9 h, ou avec /scripts",
   commentaires: "Quand tu envoies un commentaire (/commentaire ou capture d'écran)",
   marketing: "Le lundi à 9 h, ou avec /idees",

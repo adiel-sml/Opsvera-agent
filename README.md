@@ -56,7 +56,7 @@ Le plan complet (agents, règles, étapes) est dans [docs/plan.md](docs/plan.md)
   ou ne pas répondre (trolls, sujets glissants). Mêmes règles de contenu que les scripts ; rien n'est publié.
 
 **Prospection FlashDevis :**
-- le mardi et le jeudi à 10 h (`JOURS_PROSPECTION`, 1 = lundi), l'agent tire de la base publique Sirene (INSEE) des artisans du bâtiment créés il y a 3 semaines
+- le vendredi à 17 h (`JOURS_PROSPECTION`, 1 = lundi ; `HEURE_PROSPECTION`), l'agent tire de la base publique Sirene (INSEE) des artisans du bâtiment créés il y a 3 semaines
   à 4 mois (plomberie, électricité, maçonnerie…), seulement ceux dont les données sont publiques ;
 - il cherche sur le web une adresse e-mail professionnelle publiée par l'entreprise elle-même ; l'adresse est vérifiée
   sur la page source, sinon l'entreprise est écartée (jamais d'adresse devinée) ;
@@ -66,6 +66,16 @@ Le plan complet (agents, règles, étapes) est dans [docs/plan.md](docs/plan.md)
   de désabonnement en un clic) ; une adresse désinscrite n'est plus jamais contactée, une entreprise n'est contactée
   qu'une fois ;
 - la commande `/prospection` lance une recherche tout de suite. Réglages : `NB_PROSPECTS`, `PROSPECTION_DEPARTEMENTS`.
+
+**Référencement (SEO) :**
+- le mercredi à 11 h (`JOUR_SEO`, `HEURE_SEO`), un programme contrôle les sites (`SITES_SEO`) sans IA : titre et
+  description des pages, grand titre, langue, image de partage, robots.txt, plan du site, pages en erreur ou lentes,
+  titres en double ; il signale ce qui est nouveau ou réglé depuis la semaine précédente ;
+- l'agent SEO lit ce contrôle, fait quelques recherches web (`SEO_RECHERCHES`, 5 par défaut) sur ce que les gens
+  cherchent, et propose au plus 4 actions (correction, texte, page ou article à écrire, avec les textes exacts).
+  Chaque action devient une tâche ; aucun site n'est modifié ;
+- `/seo` lance le contrôle tout de suite. La position réelle sur Google n'est pas connue tant que la Search Console
+  n'est pas reliée.
 
 **Bilan du vendredi :**
 - chaque vendredi à 17 h, le bilan des 7 derniers jours : argent encaissé et abonnements (Stripe), messages du site et
@@ -174,6 +184,7 @@ cd opsvera-agent && git pull && docker compose up -d --build
 | `/idees` | Des idées de publications, tout de suite |
 | `/scripts` | Les scripts facecam Ça Joue du jour, tout de suite |
 | `/commentaire …` | La réponse à un commentaire (ou envoyer une capture d'écran) |
+| `/seo` | Contrôler les sites et voir quoi améliorer sur Google |
 | `/prospection` | Chercher tout de suite des artisans à contacter pour FlashDevis |
 | `/bilan` | Le bilan de la semaine, tout de suite |
 | `/actualiser` | Relire le code des applis pour mettre à jour ce que savent les agents |

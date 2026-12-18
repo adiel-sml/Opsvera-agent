@@ -112,7 +112,7 @@ test("tableau : sans session, rien n'est visible ; le lien du bot ouvre une sess
     }
     assert.equal((await avec("/tableau/inconnu")).status, 404);
     assert.equal((await avec("/tableau/equipe/inconnu")).status, 404);
-    assert.equal((await avec("/tableau/equipe/seo")).status, 404, "un poste à venir n'a pas de fiche");
+    assert.equal((await avec("/tableau/equipe/pub")).status, 404, "un poste à venir n'a pas de fiche");
     const police = await fetch(url + "/tableau/police/inter.woff2");
     assert.equal(police.status, 200, "la police est servie sans session");
     assert.equal(police.headers.get("content-type"), "font/woff2");
