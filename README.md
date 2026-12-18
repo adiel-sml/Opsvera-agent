@@ -77,6 +77,14 @@ Le plan complet (agents, règles, étapes) est dans [docs/plan.md](docs/plan.md)
 - `/seo` lance le contrôle tout de suite. La position réelle sur Google n'est pas connue tant que la Search Console
   n'est pas reliée.
 
+**Rapporteur d'affaires :**
+- le samedi à 10 h (`JOUR_RAPPORT`, `HEURE_RAPPORT`), il cherche sur le web (`RAPPORT_RECHERCHES`, 8 au plus) une à trois
+  occasions concrètes : un jeu très recherché absent de Ça Joue, une fonctionnalité que les artisans réclament pour
+  FlashDevis, un marché où les gens paient un abonnement… ;
+- chaque affaire arrive avec ses preuves (adresses des pages, vérifiées : une adresse qui ne s'ouvre pas est refusée),
+  ce qu'elle peut rapporter, l'effort et la prochaine étape. Elle devient une tâche ; Adiel décide ;
+- `/affaires` lance le rapport tout de suite.
+
 **Bilan du vendredi :**
 - chaque vendredi à 17 h, le bilan des 7 derniers jours : argent encaissé et abonnements (Stripe), messages du site et
   réponses envoyées, tâches, idées de publications, dépense IA, comparés à la semaine d'avant ;
@@ -184,6 +192,7 @@ cd opsvera-agent && git pull && docker compose up -d --build
 | `/idees` | Des idées de publications, tout de suite |
 | `/scripts` | Les scripts facecam Ça Joue du jour, tout de suite |
 | `/commentaire …` | La réponse à un commentaire (ou envoyer une capture d'écran) |
+| `/affaires` | Le rapport d'affaires de la semaine, tout de suite |
 | `/seo` | Contrôler les sites et voir quoi améliorer sur Google |
 | `/prospection` | Chercher tout de suite des artisans à contacter pour FlashDevis |
 | `/bilan` | Le bilan de la semaine, tout de suite |

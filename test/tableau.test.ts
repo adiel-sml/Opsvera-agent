@@ -163,7 +163,7 @@ test("équipe : organigramme, fiche d'agent avec coût et résultats, activité 
   assert.doesNotMatch(fiche, /0,25 \$/, "le coût d'un autre poste n'est pas compté");
   assert.match(fiche, /Ce qu'il rapporte/);
   assert.match(fiche, /le bluff du siècle/);
-  assert.equal(await pageAgent(store, "rapporteur"), null);
+  assert.equal(await pageAgent(store, "pub"), null, "un poste à venir n'a pas de fiche");
   assert.equal(await pageAgent(store, "personne"), null);
 
   const activite = await pageJournal(store, new URLSearchParams());

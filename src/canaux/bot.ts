@@ -18,6 +18,7 @@ export const COMMANDES: { commande: string; description: string }[] = [
   { commande: "seo", description: "Contrôler les sites et voir quoi améliorer sur Google" },
   { commande: "idees", description: "Des idées de publications, tout de suite" },
   { commande: "brief", description: "Le brief du matin (argent, abonnements), tout de suite" },
+  { commande: "affaires", description: "Le rapport d'affaires : jeux, fonctionnalités, marchés à saisir" },
   { commande: "bilan", description: "Le bilan de la semaine, tout de suite" },
   { commande: "cout", description: "La dépense IA du jour" },
   { commande: "actualiser", description: "Relire le code des applis pour mettre les agents à jour" },
@@ -47,6 +48,8 @@ export interface DependancesBot {
   prospection?: () => Promise<string>;
   /** Contrôle des sites et actions de référencement (agent SEO) : un message par action. */
   seo?: () => Promise<string[]>;
+  /** Rapport d'affaires de la semaine : un message par affaire. */
+  affaires?: () => Promise<string[]>;
   /** Propose la réponse à un commentaire (texte ou capture d'écran) : un message par réponse. */
   commentaire?: (d: DemandeCommentaire) => Promise<string[]>;
   /** Prépare le bilan de la semaine (chiffres + priorités du Directeur). */
@@ -179,6 +182,16 @@ export class Bot {
       await this.d.api.envoyer(m.chat.id, "🔍 Je contrôle tes sites et je regarde ce que les gens cherchent, ça prend quelques minutes…");
       await this.d.api.ecrit(m.chat.id);
       for (const t of await this.d.seo()) await this.d.api.envoyer(m.chat.id, t);
+      return;
+    }
+    if (texte.startsWith("/affaires")) {
+      if (!this.d.affaires) {
+        await this.d.api.envoyer(m.chat.id, "Le rapporteur d'affaires n'est pas encore en service.");
+        return;
+      }
+      await this.d.api.envoyer(m.chat.id, "💼 Je cherche des affaires pour Opsvera, ça prend quelques minutes…");
+      await this.d.api.ecrit(m.chat.id);
+      for (const t of await this.d.affaires()) await this.d.api.envoyer(m.chat.id, t);
       return;
     }
     if (texte.startsWith("/bilan")) {
