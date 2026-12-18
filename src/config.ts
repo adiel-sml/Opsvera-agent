@@ -25,6 +25,11 @@ const Schema = z.object({
   JOUR_IDEES: z.coerce.number().int().min(1).max(7).default(1),
   HEURE_IDEES: z.coerce.number().int().min(0).max(23).default(9),
 
+  // Veille : relit chaque nuit le code des applis sur GitHub (jeton en lecture seule) pour tenir les connaissances à jour
+  GITHUB_TOKEN: z.string().optional(),
+  MODELE_VEILLE: z.string().default("claude-sonnet-5-5"),
+  EFFORT_VEILLE: Effort.default("medium"),
+
   // Stripe en lecture seule (clé restreinte « rk_… »). Une deuxième clé si les applis ont des comptes Stripe séparés.
   STRIPE_CLE: z.string().optional(),
   STRIPE_NOM: z.string().default("Stripe"),

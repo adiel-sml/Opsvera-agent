@@ -1,6 +1,7 @@
 // La boucle d'un agent : appelle Claude, exécute les outils demandés, recommence jusqu'à la réponse finale.
 // Chaque appel est journalisé avec son coût ; budget du jour et nombre de tours sont plafonnés.
 import { z } from "zod";
+import { connaissancesActuelles, MARQUE_CONNAISSANCES } from "./connaissances.js";
 import type { NomAgent, Store } from "../db/store.js";
 import { coutUsd, type Effort, type Ia, type MessageParam, type OutilIa, type ResultatOutil } from "../ia.js";
 
@@ -76,6 +77,10 @@ export async function executerAgent(p: {
     store, agent: agent.nom, tacheId, notifierApprobation: p.notifierApprobation, destinatairesAutorises: p.destinatairesAutorises,
   };
   const messages: MessageParam[] = [{ role: "user", content: p.entree }];
+  // Les connaissances sur Opsvera et ses applis sont relues dans la base (fiches mises à jour par la veille).
+  const system = agent.system.includes(MARQUE_CONNAISSANCES)
+    ? agent.system.replace(MARQUE_CONNAISSANCES, await connaissancesActuelles(store))
+    : agent.system;
   let cout = 0;
 
   await store.journaliser({ tache_id: tacheId, agent: agent.nom, type: "demande", contenu: { entree: p.entree } });
@@ -94,7 +99,7 @@ export async function executerAgent(p: {
     }
 
     const reponse = await ia.appeler({
-      modele: agent.modele, effort: agent.effort, system: agent.system, outils: outilsIa, messages,
+      modele: agent.modele, effort: agent.effort, system, outils: outilsIa, messages,
     });
     const c = coutUsd(reponse);
     cout += c;

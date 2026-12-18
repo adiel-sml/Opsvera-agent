@@ -3,7 +3,7 @@
 import { z } from "zod";
 import type { Effort } from "../ia.js";
 import { outil, type DefinitionAgent } from "./boucle.js";
-import { CONNAISSANCES_OPSVERA } from "./connaissances.js";
+import { MARQUE_CONNAISSANCES } from "./connaissances.js";
 
 export const CANAUX = ["TikTok / Shorts", "Instagram", "LinkedIn", "Facebook"] as const;
 export const APPLIS = ["Ça Joue", "FlashDevis", "SplitEase", "Opsvera"] as const;
@@ -14,7 +14,7 @@ export const SYSTEM_MARKETING = `Tu es l'agent Marketing d'Opsvera, la micro-ent
 Adiel choisit, tourne ou poste.
 
 <connaissances>
-${CONNAISSANCES_OPSVERA}
+${MARQUE_CONNAISSANCES}
 </connaissances>
 
 L'entrée contient aussi les « Notes enregistrées » par Adiel (elles l'emportent sur les connaissances) et la liste des

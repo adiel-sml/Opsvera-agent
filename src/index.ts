@@ -13,7 +13,9 @@ import { actionEnvoyerEmail } from "./executeur.js";
 import { creerGestionnaire, creerTraitementContact } from "./hub.js";
 import { IaClaude } from "./ia.js";
 import { demarrerPlanificateur, tacheNettoyage } from "./planificateur.js";
+import { GitHubLecture } from "./github.js";
 import { creerIdeesSemaine } from "./semaine.js";
+import { creerVeille, resumeVeille } from "./veille.js";
 import { StripeLecture } from "./stripe.js";
 
 async function main() {
@@ -56,8 +58,19 @@ async function main() {
     reglages: { periodiciteUrssaf: cfg.URSSAF_PERIODICITE, seuilTvaEur: cfg.SEUIL_TVA_EUR },
   });
   const idees = creerIdeesSemaine({ ia, store, marketing: marketing(cfg.MODELE_MARKETING, cfg.EFFORT_MARKETING), limites });
+  const veille = creerVeille({
+    ia, store, github: cfg.GITHUB_TOKEN ? new GitHubLecture(cfg.GITHUB_TOKEN) : undefined,
+    modele: cfg.MODELE_VEILLE, effort: cfg.EFFORT_VEILLE, limites,
+  });
+  const actualiser = async () => {
+    try {
+      return resumeVeille(await veille(true), true) ?? "Rien à relire.";
+    } catch (e) {
+      return `Mise à jour impossible : ${e instanceof Error ? e.message : String(e)}`;
+    }
+  };
   bot = new Bot({
-    api, store, actions, gererDemande, brief, idees,
+    api, store, actions, gererDemande, brief, idees, actualiser,
     proprietaireFixe: cfg.TELEGRAM_PROPRIETAIRE_ID, budgetJourUsd: cfg.BUDGET_JOUR_USD,
   });
 
@@ -94,6 +107,9 @@ async function main() {
     `Brief du matin à ${cfg.HEURE_BRIEF} h (agent Finance : ${cfg.MODELE_FINANCE}, ` +
       `${stripe.relie ? "Stripe relié" : "Stripe non relié : ajoute STRIPE_CLE"}).`,
   );
+  console.log(cfg.GITHUB_TOKEN
+    ? `Veille du code des applis chaque nuit à 4 h (${cfg.MODELE_VEILLE}).`
+    : "GITHUB_TOKEN absente : les connaissances des applis ne se mettent pas à jour toutes seules.");
   const JOURS = ["lundi", "mardi", "mercredi", "jeudi", "vendredi", "samedi", "dimanche"];
   console.log(`Idées de publications le ${JOURS[cfg.JOUR_IDEES - 1]} à ${cfg.HEURE_IDEES} h (agent Marketing : ${cfg.MODELE_MARKETING}).`);
   if (!cfg.BREVO_API_KEY) console.log("BREVO_API_KEY absente : les e-mails validés ne pourront pas partir.");
@@ -102,6 +118,15 @@ async function main() {
     store,
     [
       tacheNettoyage(store),
+      {
+        nom: "veille",
+        heure: 4,
+        executer: async () => {
+          if (!cfg.GITHUB_TOKEN) return;
+          const message = resumeVeille(await veille());
+          if (message) await bot.prevenir(message);
+        },
+      },
       { nom: "brief", heure: cfg.HEURE_BRIEF, executer: async (m) => bot.prevenir(await brief(m)) },
       { nom: "idees", heure: cfg.HEURE_IDEES, jours: [cfg.JOUR_IDEES], executer: async (m) => bot.prevenirTous(await idees(m)) },
     ],
