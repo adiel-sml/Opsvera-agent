@@ -50,5 +50,5 @@ Chaque agent est défini par ses instructions, ses outils, ses droits et son mod
 | **1** ✅ | Base, Directeur, journal, approbations, bot Telegram | Une demande sur Telegram crée des tâches, tout est journalisé, un e-mail proposé ne part qu'après validation |
 | **2** ✅ | Agent Commercial + messages du formulaire de contact du site | Un message reçu produit un résumé et un brouillon de réponse à valider |
 | **3** ✅ | Agent Finance (Stripe en lecture seule) + brief du matin | Chaque matin : CA, abonnements, échéances, messages à traiter |
-| **4** ✅ | Agent Marketing : idées de publications chaque semaine (bilan hebdomadaire : plus tard) | Propositions de posts chaque semaine |
+| **4** ✅ | Agent Marketing : idées de publications chaque semaine + bilan du vendredi (`/bilan`) | Propositions de posts chaque semaine |
 | **5** ✅ | Tableau de bord web (lien par `/tableau`), mise en ligne durable sur Railway | Le hub tourne 24 h/24, avec une vue de l'historique |

@@ -13,6 +13,7 @@ Commandes :
 /attente : les actions qui attendent ta validation
 /brief : le brief du matin, tout de suite
 /idees : des idées de publications, tout de suite
+/bilan : le bilan de la semaine, tout de suite
 /tableau : un lien pour ouvrir le tableau de bord
 /actualiser : relire le code des applis pour mettre à jour ce que savent les agents
 /cout : la dépense IA du jour
@@ -28,6 +29,8 @@ export interface DependancesBot {
   brief?: () => Promise<string>;
   /** Prépare les idées de publications (agent Marketing) : un message par idée. */
   idees?: () => Promise<string[]>;
+  /** Prépare le bilan de la semaine (chiffres + priorités du Directeur). */
+  bilan?: () => Promise<string>;
   /** Relit le code des applis (veille) et renvoie le compte rendu. */
   actualiser?: () => Promise<string>;
   /** Crée un lien de connexion au tableau de bord. */
@@ -127,6 +130,15 @@ export class Bot {
       }
       await this.d.api.ecrit(m.chat.id);
       await this.d.api.envoyer(m.chat.id, await this.d.brief());
+      return;
+    }
+    if (texte.startsWith("/bilan")) {
+      if (!this.d.bilan) {
+        await this.d.api.envoyer(m.chat.id, "Le bilan de la semaine n'est pas encore en service.");
+        return;
+      }
+      await this.d.api.ecrit(m.chat.id);
+      await this.d.api.envoyer(m.chat.id, await this.d.bilan());
       return;
     }
     if (texte.startsWith("/idees") || texte.startsWith("/idées")) {

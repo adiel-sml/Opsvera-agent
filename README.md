@@ -41,6 +41,12 @@ Le plan complet (agents, règles, étapes) est dans [docs/plan.md](docs/plan.md)
 - tu reçois sur Telegram ce qui a changé (nouveau jeu, prix modifié…), et une alerte si un dépôt n'a pas pu être lu ;
 - la commande `/actualiser` relit tout de suite.
 
+**Bilan du vendredi :**
+- chaque vendredi à 17 h, le bilan des 7 derniers jours : argent encaissé et abonnements (Stripe), messages du site et
+  réponses envoyées, tâches, idées de publications, dépense IA, comparés à la semaine d'avant ;
+- les chiffres sont calculés sans IA ; le Directeur ajoute seulement 2 ou 3 priorités pour la semaine suivante ;
+- la commande `/bilan` l'envoie tout de suite.
+
 **Tableau de bord web :**
 - envoie `/tableau` au bot : il te répond un lien personnel, valable 10 minutes et une seule fois ;
 - tu y vois la dépense IA par jour et par agent, les tâches, les propositions, le journal et ce que savent les agents ;
@@ -140,6 +146,7 @@ cd opsvera-agent && git pull && docker compose up -d --build
 | `/cout` | Dépense IA du jour |
 | `/brief` | Le brief du matin, tout de suite |
 | `/idees` | Des idées de publications, tout de suite |
+| `/bilan` | Le bilan de la semaine, tout de suite |
 | `/actualiser` | Relire le code des applis pour mettre à jour ce que savent les agents |
 | `/tableau` | Lien vers le tableau de bord web (10 minutes, une seule fois) |
 | `/aide` | Rappel des commandes |
