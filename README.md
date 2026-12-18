@@ -56,7 +56,7 @@ Le plan complet (agents, règles, étapes) est dans [docs/plan.md](docs/plan.md)
   ou ne pas répondre (trolls, sujets glissants). Mêmes règles de contenu que les scripts ; rien n'est publié.
 
 **Prospection FlashDevis :**
-- les jours ouvrés à 10 h, l'agent tire de la base publique Sirene (INSEE) des artisans du bâtiment créés il y a 3 semaines
+- le mardi et le jeudi à 10 h (`JOURS_PROSPECTION`, 1 = lundi), l'agent tire de la base publique Sirene (INSEE) des artisans du bâtiment créés il y a 3 semaines
   à 4 mois (plomberie, électricité, maçonnerie…), seulement ceux dont les données sont publiques ;
 - il cherche sur le web une adresse e-mail professionnelle publiée par l'entreprise elle-même ; l'adresse est vérifiée
   sur la page source, sinon l'entreprise est écartée (jamais d'adresse devinée) ;

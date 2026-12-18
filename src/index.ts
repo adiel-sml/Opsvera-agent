@@ -121,7 +121,7 @@ async function main() {
       budgetJourUsd: cfg.BUDGET_JOUR_USD,
       horaires: {
         directeur: `À chaque message sur Telegram, et le ${nomJour(cfg.JOUR_BILAN)} à ${cfg.HEURE_BILAN} h pour le bilan`,
-        prospection: `${cfg.JOURS_PROSPECTION.map(nomJour).join(", ")} à ${cfg.HEURE_PROSPECTION} h, ou avec /prospection`,
+        prospection: `Le ${cfg.JOURS_PROSPECTION.map(nomJour).join(" et le ")} à ${cfg.HEURE_PROSPECTION} h, ou avec /prospection`,
         scripts: `Chaque jour à ${cfg.HEURE_SCRIPTS} h, ou avec /scripts`,
         marketing: `Le ${nomJour(cfg.JOUR_IDEES)} à ${cfg.HEURE_IDEES} h, ou avec /idees`,
         finance: `Chaque jour à ${cfg.HEURE_BRIEF} h, ou avec /brief`,

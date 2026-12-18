@@ -713,7 +713,7 @@ ${POSTES.filter((p) => p.pole === pole && p.id !== "directeur").map((p) => carte
 const HORAIRES_DEFAUT: Record<string, string> = {
   directeur: "À chaque message sur Telegram, et le vendredi à 17 h pour le bilan",
   commercial: "À chaque message du formulaire du site",
-  prospection: "Du lundi au vendredi à 10 h, ou avec /prospection",
+  prospection: "Le mardi et le jeudi à 10 h, ou avec /prospection",
   scripts: "Chaque jour à 9 h, ou avec /scripts",
   commentaires: "Quand tu envoies un commentaire (/commentaire ou capture d'écran)",
   marketing: "Le lundi à 9 h, ou avec /idees",

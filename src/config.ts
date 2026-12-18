@@ -33,7 +33,7 @@ const Schema = z.object({
   INSEE_SIRENE_CLE: z.string().optional(),
   HEURE_PROSPECTION: z.coerce.number().int().min(0).max(23).default(10),
   /** Jours de prospection (1 = lundi … 7 = dimanche), séparés par des virgules. */
-  JOURS_PROSPECTION: z.string().default("1,2,3,4,5")
+  JOURS_PROSPECTION: z.string().default("2,4")
     .transform((s) => [...new Set(s.split(",").map((x) => Number(x.trim())).filter((n) => Number.isInteger(n) && n >= 1 && n <= 7))]),
   NB_PROSPECTS: z.coerce.number().int().min(1).max(10).default(3),
   PROSPECTION_AGE_MIN_JOURS: z.coerce.number().int().min(0).max(365).default(21),

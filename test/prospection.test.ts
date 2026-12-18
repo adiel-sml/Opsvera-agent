@@ -258,7 +258,7 @@ test("commande /prospection, réglages et coût des recherches web", async () =>
   assert.deepEqual(c.PROSPECTION_DEPARTEMENTS, ["69", "01"]);
   assert.equal(c.SIGNATURE_PROSPECTION, "Adiel\nOpsvera");
   const d = lireConfig({ DATABASE_URL: "x", ANTHROPIC_API_KEY: "k", TELEGRAM_BOT_TOKEN: "t" });
-  assert.deepEqual([d.JOURS_PROSPECTION, d.NB_PROSPECTS, d.HEURE_PROSPECTION, d.PROSPECTION_DEPARTEMENTS], [[1, 2, 3, 4, 5], 3, 10, []]);
+  assert.deepEqual([d.JOURS_PROSPECTION, d.NB_PROSPECTS, d.HEURE_PROSPECTION, d.PROSPECTION_DEPARTEMENTS], [[2, 4], 3, 10, []]);
 
   const cout = coutUsd({
     model: "claude-sonnet-5-5",
