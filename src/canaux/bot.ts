@@ -7,21 +7,28 @@ import { TAILLE_MAX_PHOTO, type ApiTelegram, type MiseAJour } from "./telegram.j
 
 const CLE_PROPRIETAIRE = "telegram_proprietaire";
 
+/** Le menu « / » de Telegram : chaque commande y apparaît avec sa description, prête à toucher. */
+export const COMMANDES: { commande: string; description: string }[] = [
+  { commande: "tableau", description: "Ouvrir le tableau de bord (équipe, coûts, activité)" },
+  { commande: "attente", description: "Ce qui attend ta validation" },
+  { commande: "taches", description: "Les tâches en cours" },
+  { commande: "scripts", description: "Les scripts facecam Ça Joue, tout de suite" },
+  { commande: "commentaire", description: "Répondre à un commentaire (ajoute le texte ou une capture)" },
+  { commande: "prospection", description: "Chercher des artisans à contacter pour FlashDevis" },
+  { commande: "idees", description: "Des idées de publications, tout de suite" },
+  { commande: "brief", description: "Le brief du matin (argent, abonnements), tout de suite" },
+  { commande: "bilan", description: "Le bilan de la semaine, tout de suite" },
+  { commande: "cout", description: "La dépense IA du jour" },
+  { commande: "actualiser", description: "Relire le code des applis pour mettre les agents à jour" },
+  { commande: "aide", description: "Comment me parler et la liste des commandes" },
+];
+
 const AIDE = `Écris-moi simplement ce que tu veux : je transmets au Directeur IA.
 
-Commandes :
-/taches : les tâches en cours
-/attente : les actions qui attendent ta validation
-/brief : le brief du matin, tout de suite
-/scripts : les scripts facecam Ça Joue du jour, tout de suite
-/commentaire suivi d'un commentaire (ou une capture d'écran) : une réponse vidéo à tourner
-/prospection : chercher tout de suite des artisans à contacter pour FlashDevis
-/idees : des idées de publications, tout de suite
-/bilan : le bilan de la semaine, tout de suite
-/tableau : un lien pour ouvrir le tableau de bord
-/actualiser : relire le code des applis pour mettre à jour ce que savent les agents
-/cout : la dépense IA du jour
-/aide : ce message`;
+Touche le bouton « Menu » (ou tape /) pour retrouver ces raccourcis :
+${COMMANDES.map((c) => `/${c.commande} : ${c.description.charAt(0).toLowerCase()}${c.description.slice(1)}`).join("\n")}
+
+Tu peux aussi m'envoyer directement la capture d'écran d'un commentaire.`;
 
 export interface DependancesBot {
   api: ApiTelegram;
@@ -74,6 +81,11 @@ export function texteBrut(t: string): string {
 
 export class Bot {
   constructor(private d: DependancesBot) {}
+
+  /** Publie le menu des commandes dans Telegram (bouton « Menu » à côté du champ de saisie). */
+  async publierCommandes(): Promise<void> {
+    await this.d.api.definirCommandes?.(COMMANDES);
+  }
 
   async proprietaire(): Promise<number | null> {
     return this.d.proprietaireFixe ?? (await this.d.store.getParametre<number>(CLE_PROPRIETAIRE));

@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { Bot } from "../src/canaux/bot.js";
+import { Bot, COMMANDES } from "../src/canaux/bot.js";
 import { MemoireStore } from "../src/db/store.js";
 import type { Actions } from "../src/executeur.js";
 import { clic, FauxTelegram, msg } from "./aides.js";
@@ -135,4 +135,19 @@ test("/attente, /taches et /cout", async () => {
   await m.bot.traiter(msg(ADIEL, "/cout"));
   assert.match(m.api.envois.at(-1)!.texte, /0\.000 \$/);
   assert.equal(m.demandes.length, 0, "les commandes ne passent pas par le Directeur");
+});
+
+test("menu Telegram : chaque raccourci a une description et est compris par le bot", async () => {
+  const m = monter({ proprietaireFixe: 1 });
+  await m.bot.publierCommandes();
+  assert.deepEqual(m.api.commandes, COMMANDES);
+  for (const c of COMMANDES) {
+    assert.match(c.commande, /^[a-z0-9_]{1,32}$/, "format exigé par Telegram");
+    assert.ok(c.description.length >= 3 && c.description.length <= 256);
+  }
+  assert.ok(COMMANDES.some((c) => c.commande === "tableau") && COMMANDES.some((c) => c.commande === "prospection"));
+  await m.bot.traiter(msg(1, "/aide"));
+  const aide = m.api.envois.at(-1)!.texte;
+  for (const c of COMMANDES) assert.match(aide, new RegExp(`/${c.commande} : `));
+  assert.match(aide, /Menu/);
 });

@@ -31,6 +31,8 @@ export interface ApiTelegram {
   recevoir(offset: number, attenteSecondes: number, signal?: AbortSignal): Promise<MiseAJour[]>;
   /** Télécharge une photo envoyée au bot et la renvoie en base64 (JPEG). */
   telechargerPhoto(fileId: string): Promise<string>;
+  /** Remplit le menu « / » du bot : commandes et descriptions. */
+  definirCommandes?(commandes: { commande: string; description: string }[]): Promise<void>;
 }
 
 /** Claude accepte des images jusqu'à 5 Mo. */
@@ -95,6 +97,11 @@ export class TelegramHttp implements ApiTelegram {
 
   async repondreBouton(callbackId: string, texte?: string) {
     await this.appel("answerCallbackQuery", { callback_query_id: callbackId, ...(texte ? { text: texte } : {}) });
+  }
+
+  async definirCommandes(commandes: { commande: string; description: string }[]) {
+    await this.appel("setMyCommands", { commands: commandes.map((c) => ({ command: c.commande, description: c.description })) });
+    await this.appel("setChatMenuButton", { menu_button: { type: "commands" } });
   }
 
   async ecrit(chatId: number) {
