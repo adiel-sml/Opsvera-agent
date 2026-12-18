@@ -136,7 +136,36 @@ test("/seo, menu et réglages", async () => {
 
   const d = lireConfig({ TELEGRAM_BOT_TOKEN: "t", ANTHROPIC_API_KEY: "k", DATABASE_URL: "postgres://x" });
   assert.equal(d.SITES_SEO.length, 4);
-  assert.deepEqual([d.JOUR_SEO, d.HEURE_SEO, d.EFFORT_SEO, d.SEO_RECHERCHES], [3, 11, "low", 5]);
+  assert.deepEqual([d.JOUR_SEO, d.HEURE_SEO, d.EFFORT_SEO, d.SEO_RECHERCHES], [3, 11, "low", 0]);
   const c = lireConfig({ TELEGRAM_BOT_TOKEN: "t", ANTHROPIC_API_KEY: "k", DATABASE_URL: "postgres://x", SITES_SEO: "https://a.fr, pas-un-site ,http://b.fr" });
   assert.deepEqual(c.SITES_SEO, ["https://a.fr", "http://b.fr"]);
+});
+
+test("SEO : rien de nouveau et des actions en attente, l'IA n'est pas appelée ; « encore » la relance ; trouvailles du rapporteur", async () => {
+  const store = new MemoireStore();
+  const reglages = { sites: ["https://cajoue.opsvera.fr"], modele: "m", effort: "low" as const, recherches: 0 };
+  const f = site({ "/": [200, BON] });
+  await store.creerTache({ titre: "[Affaire · Ça Joue : jeu à ajouter] Jeu de dessin", description: "Les jeux de dessin montent.", agent: "directeur", source: "rapporteur" });
+
+  // Première fois : l'IA est appelée, sans recherche web, avec les trouvailles du rapporteur.
+  const ia1 = new FauxClaude([
+    reponse([{ type: "tool_use", name: "proposer_action_seo", input: { site: "Ça Joue", type: "Page à créer", titre: "Page Undercover", pourquoi: "p", quoi_faire: "q", priorite: "moyenne" } }]),
+    texte("ok"),
+  ]);
+  await creerSeo({ ia: ia1, store, limites: { budgetJourUsd: 1, maxTours: 4 }, reglages, fetch: f })();
+  assert.equal(ia1.requetes[0].outilsServeur?.length ?? 0, 0);
+  assert.match(JSON.stringify(ia1.requetes[0].messages[0]), /Dernières trouvailles du rapporteur.*Jeu de dessin : Les jeux de dessin montent/);
+
+  // Semaine suivante : rien de nouveau, une action en attente → message gratuit.
+  const ia2 = new FauxClaude([]);
+  const m = await creerSeo({ ia: ia2, store, limites: { budgetJourUsd: 1, maxTours: 4 }, reglages, fetch: f })();
+  assert.equal(ia2.requetes.length, 0);
+  assert.match(m[0], /coût 0,00 \$/);
+  assert.match(m[0], /1 action de référencement attend encore :\n#\d+ \[SEO · Ça Joue · Page à créer\] Page Undercover/);
+  assert.match(m[0], /\/seo encore/);
+
+  // « encore » : l'IA est appelée quand même.
+  const ia3 = new FauxClaude([texte("Rien à ajouter.")]);
+  await creerSeo({ ia: ia3, store, limites: { budgetJourUsd: 1, maxTours: 4 }, reglages, fetch: f })(new Date(), true);
+  assert.equal(ia3.requetes.length, 1);
 });

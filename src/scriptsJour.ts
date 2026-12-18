@@ -19,7 +19,8 @@ export async function preparerEntreeScripts(store: Store, nombre: number, mainte
     .slice(0, HISTORIQUE)
     .map((t) => {
       const r = resultats(t.description)[0];
-      return `- ${jour(new Date(t.cree_le))} · ${t.titre.replace(/^\[Facecam · /, "[")} (${ETAT[t.statut] ?? t.statut}${r ? ` ; ${r.replace(/^Résultat \([^)]*\) : /, "")}` : ""})`;
+      const format = /^Format : ([^·\n]+)/.exec(t.description)?.[1].trim();
+      return `- ${jour(new Date(t.cree_le))} · ${format ? `${format} · ` : ""}${t.titre.replace(/^\[Facecam · /, "[")} (${ETAT[t.statut] ?? t.statut}${r ? ` ; ${r.replace(/^Résultat \([^)]*\) : /, "")}` : ""})`;
     });
   const notes = await store.listerConnaissances();
   return `Écris ${nombre} scripts facecam pour Ça Joue.
@@ -34,7 +35,8 @@ ${notes.length ? notes.map((n) => `[${n.sujet}]\n${n.contenu}`).join("\n\n") : "
 }
 
 /** Lance l'agent et renvoie les messages à envoyer à Adiel, dans l'ordre. */
-export function creerScriptsJour(p: { ia: Ia; store: Store; agent: DefinitionAgent; limites: Limites; nombre: number }) {
+/** `agent` peut être une fabrique : l'agent des scripts garde en mémoire les formats déjà pris, il en faut un neuf par jour. */
+export function creerScriptsJour(p: { ia: Ia; store: Store; agent: DefinitionAgent | (() => DefinitionAgent); limites: Limites; nombre: number }) {
   return async (maintenant = new Date()): Promise<string[]> => {
     const avant = new Set((await p.store.listerTaches({ limite: 1000 })).map((t) => t.id));
     let mot: string;
@@ -42,7 +44,7 @@ export function creerScriptsJour(p: { ia: Ia; store: Store; agent: DefinitionAge
       const r = await executerAgent({
         ia: p.ia,
         store: p.store,
-        agent: p.agent,
+        agent: typeof p.agent === "function" ? p.agent() : p.agent,
         entree: await preparerEntreeScripts(p.store, p.nombre, maintenant),
         limites: p.limites,
         notifierApprobation: async () => {},

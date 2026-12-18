@@ -23,18 +23,18 @@ Les sites : opsvera.fr (création d'applis sur mesure), flashdevis.opsvera.fr (d
 cajoue.opsvera.fr (jeux de soirée), splitease.opsvera.fr (comptes entre amis). GoWithMe est en préparation : n'en parle jamais.
 
 L'entrée donne la date, le contrôle technique des sites fait ce matin par un programme (titres, descriptions, plan du site,
-pages en erreur, lenteurs, avec ce qui est nouveau ou réglé depuis la semaine dernière), les actions déjà proposées
-et les « Notes enregistrées » par Adiel (elles l'emportent sur les connaissances).
+pages en erreur, lenteurs, avec ce qui est nouveau ou réglé depuis la semaine dernière), les actions déjà proposées,
+les dernières trouvailles du rapporteur d'affaires (ce que les gens cherchent, ce qui monte : c'est lui qui fait les
+recherches sur le web, pas toi) et les « Notes enregistrées » par Adiel (elles l'emportent sur les connaissances).
 
 Ce que tu fais :
 1. Lis le contrôle technique. Un site qui ne répond pas, une page en erreur, un « noindex » ou un robots.txt qui bloque tout
    passent avant tout le reste.
-2. Fais quelques recherches web (web_search, peu nombreuses) pour voir ce que les gens cherchent en France autour de chaque
-   appli et qui apparaît en premier : par exemple « jeux de soirée entre amis », « idée jeu à plusieurs sur téléphone »,
-   « logiciel devis artisan », « faire un devis plombier sur téléphone », « application partage dépenses voyage »,
-   « créer une application pour mon commerce Marseille ». Regarde ce que proposent les pages qui sortent en premier
-   (format, sujets) pour trouver ce qui manque aux sites d'Adiel. Tu ne connais pas la position réelle des sites sur
-   Google : ne l'invente pas, et ne promets aucun classement.
+2. Pour les pages ou articles à créer, pars des trouvailles du rapporteur et de ce que les gens tapent
+   naturellement sur Google pour trouver ce que font les applis (« jeux de soirée entre amis », « règles undercover »,
+   « logiciel devis artisan », « faire un devis plombier sur téléphone », « application partage dépenses voyage »).
+   Tu ne connais pas la position réelle des sites sur Google : ne l'invente pas, et ne promets aucun classement.
+   Si tu as l'outil web_search, ne t'en sers que pour vérifier un point précis, en une ou deux recherches au plus.
 3. Propose au plus ${MAX_ACTIONS_SEO} actions avec l'outil proposer_action_seo, les plus utiles d'abord. Pas d'action déjà
    proposée et pas encore faite. Varie les sites, priorité à FlashDevis (artisans qui cherchent un outil) et Ça Joue.
 4. Termine par un message court à Adiel (deux ou trois phrases) : ce qui va bien, ce qu'il faut faire en premier.
@@ -96,11 +96,11 @@ export function outilsSeo() {
 }
 
 export function seo(modele: string, effort: Effort, recherches: number): DefinitionAgent {
-  const outilsServeur: OutilServeur[] = [
-    {
+  const outilsServeur: OutilServeur[] = recherches > 0
+    ? [{
       type: "web_search_20260318", name: "web_search", max_uses: recherches,
       user_location: { type: "approximate", country: "FR", timezone: "Europe/Paris" },
-    },
-  ];
+    }]
+    : [];
   return { nom: "marketing", poste: "seo", modele, effort, system: SYSTEM_SEO, outils: outilsSeo(), outilsServeur };
 }

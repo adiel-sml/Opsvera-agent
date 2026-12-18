@@ -10,7 +10,7 @@ const Schema = z.object({
   // Facultatif : sinon, le bot se lie au compte Telegram qui lui envoie /start en premier.
   TELEGRAM_PROPRIETAIRE_ID: z.coerce.number().int().optional(),
 
-  MODELE_DIRECTEUR: z.string().default("claude-opus-5-5"),
+  MODELE_DIRECTEUR: z.string().default("claude-sonnet-5-5"),
   EFFORT_DIRECTEUR: Effort.default("medium"),
 
   MODELE_COMMERCIAL: z.string().default("claude-sonnet-5-5"),
@@ -21,9 +21,6 @@ const Schema = z.object({
 
   MODELE_MARKETING: z.string().default("claude-sonnet-5-5"),
   EFFORT_MARKETING: Effort.default("medium"),
-  // Idées de publications : jour (1 = lundi … 7 = dimanche) et heure, heure de Paris
-  JOUR_IDEES: z.coerce.number().int().min(1).max(7).default(1),
-  HEURE_IDEES: z.coerce.number().int().min(0).max(23).default(9),
   // Scripts facecam Ça Joue : chaque jour à cette heure (heure de Paris), ce nombre de scripts
   HEURE_SCRIPTS: z.coerce.number().int().min(0).max(23).default(9),
   NB_SCRIPTS: z.coerce.number().int().min(1).max(6).default(3),
@@ -53,7 +50,7 @@ const Schema = z.object({
   MODELE_SEO: z.string().default("claude-sonnet-5-5"),
   EFFORT_SEO: Effort.default("low"),
   /** Recherches web au plus par passage (0,01 $ chacune). */
-  SEO_RECHERCHES: z.coerce.number().int().min(0).max(15).default(5),
+  SEO_RECHERCHES: z.coerce.number().int().min(0).max(15).default(0),
 
   // Rapporteur d'affaires : une fois par semaine (6 = samedi), une à trois occasions prouvées par des sources.
   JOUR_RAPPORT: z.coerce.number().int().min(1).max(7).default(6),

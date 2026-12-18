@@ -74,7 +74,7 @@ async function main() {
     ia, store, stripe: stripe.relie ? stripe : undefined, directeur: bilanDirecteur(cfg.MODELE_DIRECTEUR, cfg.EFFORT_BILAN), limites,
   });
   const scripts = creerScriptsJour({
-    ia, store, agent: facecam(cfg.MODELE_SCRIPTS, cfg.EFFORT_SCRIPTS), limites, nombre: cfg.NB_SCRIPTS,
+    ia, store, agent: () => facecam(cfg.MODELE_SCRIPTS, cfg.EFFORT_SCRIPTS), limites, nombre: cfg.NB_SCRIPTS,
   });
   const commentaire = creerReponseCommentaire({ ia, store, agent: commentaires(cfg.MODELE_SCRIPTS, cfg.EFFORT_SCRIPTS), limites });
   const idees = creerIdeesSemaine({ ia, store, marketing: marketing(cfg.MODELE_MARKETING, cfg.EFFORT_MARKETING), limites });
@@ -138,7 +138,7 @@ async function main() {
         directeur: `À chaque message sur Telegram, et le ${nomJour(cfg.JOUR_BILAN)} à ${cfg.HEURE_BILAN} h pour le bilan`,
         prospection: `Le ${cfg.JOURS_PROSPECTION.map(nomJour).join(" et le ")} à ${cfg.HEURE_PROSPECTION} h, ou avec /prospection`,
         scripts: `Chaque jour à ${cfg.HEURE_SCRIPTS} h, ou avec /scripts`,
-        marketing: `Le ${nomJour(cfg.JOUR_IDEES)} à ${cfg.HEURE_IDEES} h, ou avec /idees`,
+        marketing: "À la demande seulement, avec /idees",
         rapporteur: `Le ${nomJour(cfg.JOUR_RAPPORT)} à ${cfg.HEURE_RAPPORT} h, ou avec /affaires`,
         pub: `Le ${nomJour(cfg.JOUR_PUB)} à ${cfg.HEURE_PUB} h, ou avec /pub`,
         seo: `Le ${nomJour(cfg.JOUR_SEO)} à ${cfg.HEURE_SEO} h, ou avec /seo`,
@@ -179,7 +179,7 @@ async function main() {
     ? `Veille du code des applis chaque nuit à 4 h (${cfg.MODELE_VEILLE}).`
     : "GITHUB_TOKEN absente : les connaissances des applis ne se mettent pas à jour toutes seules.");
   const JOURS = ["lundi", "mardi", "mercredi", "jeudi", "vendredi", "samedi", "dimanche"];
-  console.log(`Idées de publications le ${JOURS[cfg.JOUR_IDEES - 1]} à ${cfg.HEURE_IDEES} h (agent Marketing : ${cfg.MODELE_MARKETING}).`);
+  console.log(`Idées de publications à la demande, avec /idees (agent Marketing : ${cfg.MODELE_MARKETING}).`);
   console.log(`${cfg.NB_SCRIPTS} scripts facecam Ça Joue chaque jour à ${cfg.HEURE_SCRIPTS} h (${cfg.MODELE_SCRIPTS}).`);
   console.log(cfg.INSEE_SIRENE_CLE
     ? `Prospection FlashDevis : ${cfg.NB_PROSPECTS} e-mail(s) à valider à ${cfg.HEURE_PROSPECTION} h, `
@@ -214,7 +214,6 @@ async function main() {
       { nom: "affaires", heure: cfg.HEURE_RAPPORT, jours: [cfg.JOUR_RAPPORT], executer: async (m) => bot.prevenirTous(await affaires(m)) },
       { nom: "pub", heure: cfg.HEURE_PUB, jours: [cfg.JOUR_PUB], executer: async (m) => bot.prevenirTous(await pubs(m)) },
       { nom: "bilan", heure: cfg.HEURE_BILAN, jours: [cfg.JOUR_BILAN], executer: async (m) => bot.prevenir(await bilan(m)) },
-      { nom: "idees", heure: cfg.HEURE_IDEES, jours: [cfg.JOUR_IDEES], executer: async (m) => bot.prevenirTous(await idees(m)) },
     ],
     arret.signal,
   );

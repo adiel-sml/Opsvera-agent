@@ -3,66 +3,92 @@ import { test } from "node:test";
 import { executerAgent } from "../src/agents/boucle.js";
 import { directeur } from "../src/agents/directeur.js";
 import { commentaires } from "../src/agents/commentaires.js";
-import { facecam, motsDits, problemesScript, resultats } from "../src/agents/facecam.js";
+import { facecam, motsDits, problemesAccroche, problemesScript, resultats } from "../src/agents/facecam.js";
 import { Bot } from "../src/canaux/bot.js";
 import { MemoireStore } from "../src/db/store.js";
 import { creerReponseCommentaire, creerScriptsJour, preparerEntreeScripts } from "../src/scriptsJour.js";
 import { appelOutil, FauxClaude, FauxTelegram, msg, reponse, texte } from "./aides.js";
 
 const limites = { budgetJourUsd: 1, maxTours: 8 };
+const ACCROCHE = "Ma pote a menti quatre tours d'affilée à Undercover. Personne l'a grillée.";
+const RELANCE = "Et là, le pire : c'est elle qui m'accuse, moi.";
+const CHUTE = "J'étais même pas l'imposteur.";
 const SCRIPT =
-  "Tous les couples qui disent qu'ils se connaissent par cœur, j'ai une mauvaise nouvelle pour vous. " +
-  "Ce soir, tu poses trois questions à ta moitié sur tes goûts, et elle est tellement sûre d'elle qu'elle répond sans réfléchir. " +
-  "Et c'est raté. Elle pensait que ton plat préféré, c'était les pâtes, alors que tu n'en manges jamais. " +
-  "Le jeu s'appelle Qui me connaît le mieux, il est dans Ça Joue, et chaque mauvaise réponse se paie en gage. " +
-  "Le lien est dans ma bio. Identifie en commentaire la personne qui croit tout savoir sur toi.";
+  `${ACCROCHE} (regard caméra) On jouait sur Ça Joue chez Inès, et elle avait pas le même mot que nous. ` +
+  "Nous, c'était « plage ». Elle, « piscine ». Et elle sort, super calme : « Moi j'y vais surtout pour bronzer. » Ça passe. " +
+  `${RELANCE} Tout le monde vote contre moi. Ça a cuit. (il se tient la tête) ${CHUTE} ` +
+  "Team menteuse ou team détective ? Dis-le en commentaire.";
 
 const script = (extra: Record<string, unknown> = {}) => ({
-  jeu: "Qui me connaît le mieux",
-  public: "les couples sûrs de bien se connaître",
-  accroche: "Tous les couples qui disent qu'ils se connaissent par cœur, j'ai une mauvaise nouvelle pour vous.",
+  jeu: "Undercover",
+  format: "story time",
+  public: "les potes qui se croient bons menteurs",
+  accroche: ACCROCHE,
+  texte_ecran: "Elle a menti 4 tours 😭",
+  premier_plan: "Adiel se tient la tête, téléphone tendu vers la caméra",
   script: SCRIPT,
-  plans: "Face caméra, puis l'écran du jeu, puis une grimace.",
-  description: "Tu crois connaître ta moitié ? Teste-la ce soir. Le lien est dans ma bio.",
-  hashtags: ["cajoue", "#jeuentreamis", "#couple", "#soiree", "#defi"],
+  relance: RELANCE,
+  chute: CHUTE,
+  plans: "Écran du vote dans le jeu ; dernier texte à l'écran : lien en bio",
+  autres_accroches: ["Undercover, c'est le jeu qui révèle les vrais menteurs.", "POV : t'as le mauvais mot et tu bluffes."],
+  description: "Elle a menti quatre tours sans trembler. Undercover, le jeu de soirée qui révèle les menteurs. Le lien est dans ma bio.",
+  hashtags: ["cajoue", "#undercover", "#jeudesoiree", "#jeuentreamis"],
   ...extra,
 });
 
-test("vérification d'un script : seule la durée compte, les indications de jeu ne comptent pas", () => {
+test("vérification d'un script : durée, accroche, texte à l'écran, Ça Joue cité une fois", () => {
   assert.deepEqual(problemesScript(SCRIPT), []);
   assert.match(problemesScript("Trop court.").join(), /2 mots/);
-  assert.deepEqual(problemesScript(`Hmmm… POV : ${SCRIPT} Cuit. (il rit et regarde la caméra longuement)`), []);
   assert.equal(motsDits("Bah non. (il rit fort) Ça a cuit."), 5);
+  assert.deepEqual(problemesAccroche(ACCROCHE, "Elle a menti 4 tours", SCRIPT), []);
+  const pb = (a: string, e = "Texte court", s = SCRIPT) => problemesAccroche(a, e, s).join(" | ");
+  assert.match(pb("Salut tout le monde, aujourd'hui un jeu"), /pas de « salut »/);
+  assert.match(pb("Si dans ton groupe il y a un menteur"), /trop usée/);
+  assert.match(pb("Tu connais Undercover ?"), /tu connais/);
+  assert.match(pb("Avec Ça Joue, les soirées changent"), /ne cite pas Ça Joue dans l'accroche/);
+  assert.match(pb("Une accroche beaucoup trop longue qui raconte toute l'histoire avant même que la vidéo ait commencé vraiment"), /mots, 14 au plus/);
+  assert.match(pb(ACCROCHE, "Un texte à l'écran bien trop long pour être lu vite"), /texte à l'écran fait 11 mots/);
+  assert.match(pb(ACCROCHE, "x", SCRIPT.replace("sur Ça Joue", "")), /cite Ça Joue une fois/);
+  assert.match(pb(ACCROCHE, "x", `${SCRIPT} Télécharge Ça Joue, le lien est dans ma bio.`), /cité 2 fois.*pas de « télécharge »/);
 });
 
-test("scripts du jour : chaque script devient une tâche, un script hors règles est refusé", async () => {
+test("scripts du jour : chaque script devient une tâche, un script hors règles est refusé, un format par script", async () => {
   const store = new MemoireStore();
   const ia = new FauxClaude([
     reponse([
       { type: "tool_use", name: "proposer_script", input: script() },
-      { type: "tool_use", name: "proposer_script", input: script({ jeu: "Undercover", description: "C'est gratuit ! Le lien est dans ma bio." }) },
+      { type: "tool_use", name: "proposer_script", input: script({ jeu: "La Bombe", format: "défi", description: "C'est gratuit ! Le lien est dans ma bio." }) },
+      { type: "tool_use", name: "proposer_script", input: script({ jeu: "La Bombe", format: "story time" }) },
     ]),
-    appelOutil("proposer_script", script({ jeu: "Undercover", accroche: "Une autre phrase." })),
-    texte("Tourne d'abord **le premier** : les couples commentent beaucoup."),
+    appelOutil("proposer_script", script({ jeu: "La Bombe", format: "défi", accroche: "Une autre phrase." })),
+    texte("Tourne d'abord **le premier** : les menteurs vont se dénoncer en commentaire."),
   ]);
-  const scripts = creerScriptsJour({ ia, store, agent: facecam("claude-sonnet-5-5", "medium"), limites, nombre: 3 });
+  const scripts = creerScriptsJour({ ia, store, agent: () => facecam("claude-sonnet-5-5", "medium"), limites, nombre: 3 });
   const messages = await scripts(new Date("2026-12-19T08:00:00Z"));
 
-  assert.match(JSON.stringify(ia.requetes[1].messages.at(-1)), /Script refusé : jamais « gratuit »|Script refusé.*gratuit/);
+  const retours = JSON.stringify(ia.requetes[1].messages.at(-1));
+  assert.match(retours, /Script refusé.*gratuit/);
+  assert.match(retours, /le format « story time » est déjà pris/);
   assert.match(JSON.stringify(ia.requetes[2].messages.at(-1)), /commencer par l'accroche/);
   const taches = (await store.listerTaches()).filter((t) => t.source === "facecam");
   assert.equal(taches.length, 1);
   assert.equal(taches[0].agent, "marketing");
-  assert.match(taches[0].titre, /^\[Facecam · Qui me connaît le mieux\] Tous les couples/);
-  assert.match(taches[0].description, /Plans : Face caméra.*Public visé : les couples.*Description :\n.*#cajoue #jeuentreamis #couple/s);
+  assert.match(taches[0].titre, /^\[Facecam · Undercover\] Ma pote a menti/);
+  assert.match(taches[0].description, /^Format : story time · pour les potes.*Texte à l'écran : Elle a menti 4 tours.*Premier plan : .*Ma pote a menti.*Autres accroches :\n- Undercover.*Description :\n.*#cajoue #undercover #jeudesoiree/s);
 
   assert.equal(messages.length, 3);
-  assert.equal(messages[0], "🎬 Ton script facecam du jour\n\nTourne d'abord le premier : les couples commentent beaucoup.");
-  assert.match(messages[1], /^1\/1 · #\d+ Qui me connaît le mieux · Tous les couples.*\n\nTous les couples/s);
+  assert.equal(messages[0], "🎬 Ton script facecam du jour\n\nTourne d'abord le premier : les menteurs vont se dénoncer en commentaire.");
+  assert.match(messages[1], /^1\/1 · #\d+ Undercover · Ma pote a menti.*\n\nFormat : story time/s);
   assert.match(messages[2], /publiée #12, 3 400 vues/);
   assert.match((await store.derniersEchanges(1))[0].texte, /^\[Scripts\] 1 script\(s\) facecam/);
   assert.equal(ia.requetes[0].modele, "claude-sonnet-5-5");
   assert.match(JSON.stringify(ia.requetes[0].messages[0]), /Écris 3 scripts facecam/);
+
+  // Le lendemain, les formats repartent de zéro, et l'historique montre le format de chaque script.
+  const ia2 = new FauxClaude([appelOutil("proposer_script", script({ jeu: "Contact" })), texte("ok")]);
+  await creerScriptsJour({ ia: ia2, store, agent: () => facecam("m", "medium"), limites, nombre: 1 })();
+  assert.match(JSON.stringify(ia2.requetes[0].messages[0]), /story time · \[Undercover\] Ma pote a menti/);
+  assert.equal((await store.listerTaches()).filter((t) => t.source === "facecam").length, 2);
 });
 
 test("noter_video : le Directeur note tournée, publiée avec vues, ou bof, et l'agent le revoit le lendemain", async () => {
@@ -121,7 +147,7 @@ const REPONSE =
 
 test("vérification d'une réponse vidéo : 15 à 30 secondes", () => {
   assert.deepEqual(problemesScript(REPONSE, 35, 80, "15 à 30 secondes"), []);
-  assert.match(problemesScript(SCRIPT, 35, 80, "15 à 30 secondes").join(), /entre 35 et 80 \(15 à 30 secondes\)/);
+  assert.match(problemesScript(`${SCRIPT} ${SCRIPT}`, 35, 80, "15 à 30 secondes").join(), /entre 35 et 80 \(15 à 30 secondes\)/);
 });
 
 test("commentaire : réponse vidéo enregistrée, réponse hors règles refusée, capture transmise à Claude", async () => {

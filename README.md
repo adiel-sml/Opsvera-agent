@@ -27,9 +27,10 @@ Le plan complet (agents, règles, étapes) est dans [docs/plan.md](docs/plan.md)
   décidées). Tes notes sont gardées.
 
 **Étape 4, ce qui fonctionne :**
-- chaque lundi à 9 h, l'agent Marketing (Claude Sonnet 5.5) t'envoie 3 à 5 idées de publications prêtes à l'emploi
-  (scripts TikTok / Shorts pour Ça Joue, posts LinkedIn ou Facebook pour FlashDevis et Opsvera), une par message ;
-- la commande `/idees` pour en avoir tout de suite ;
+- à la demande seulement (`/idees`), l'agent Marketing (Claude Sonnet 5.5) t'envoie 3 à 5 idées de publications prêtes
+  à l'emploi (Reels ou carrousels Instagram, posts LinkedIn ou Facebook pour FlashDevis et Opsvera), une par message ;
+- s'il reste au moins 5 idées pas encore faites, il te les rappelle au lieu d'en écrire d'autres (`/idees encore` pour
+  en avoir quand même) ;
 - rien n'est publié : chaque idée devient une tâche. Dis au Directeur « publiée #12 » ou « écarte #13 » ; l'agent
   Marketing s'en sert pour ne pas se répéter ;
 - les règles de communication sont vérifiées par le code : jamais « gratuit », pas de prix, pas de +18 ni de #apéro,
@@ -71,9 +72,11 @@ Le plan complet (agents, règles, étapes) est dans [docs/plan.md](docs/plan.md)
 - le mercredi à 11 h (`JOUR_SEO`, `HEURE_SEO`), un programme contrôle les sites (`SITES_SEO`) sans IA : titre et
   description des pages, grand titre, langue, image de partage, robots.txt, plan du site, pages en erreur ou lentes,
   titres en double ; il signale ce qui est nouveau ou réglé depuis la semaine précédente ;
-- l'agent SEO lit ce contrôle, fait quelques recherches web (`SEO_RECHERCHES`, 5 par défaut) sur ce que les gens
-  cherchent, et propose au plus 4 actions (correction, texte, page ou article à écrire, avec les textes exacts).
-  Chaque action devient une tâche ; aucun site n'est modifié ;
+- l'agent SEO lit ce contrôle et les dernières trouvailles du rapporteur d'affaires (c'est le rapporteur qui fait les
+  recherches web ; `SEO_RECHERCHES`, 0 par défaut), et propose au plus 4 actions (correction, texte, page ou article à
+  écrire, avec les textes exacts). Chaque action devient une tâche ; aucun site n'est modifié ;
+- s'il n'y a aucun problème nouveau et que des actions attendent encore, l'IA n'est pas appelée : tu reçois le contrôle
+  et le rappel des actions en attente (`/seo encore` pour de nouvelles idées quand même) ;
 - `/seo` lance le contrôle tout de suite. La position réelle sur Google n'est pas connue tant que la Search Console
   n'est pas reliée.
 

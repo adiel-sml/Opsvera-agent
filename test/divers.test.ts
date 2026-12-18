@@ -11,7 +11,7 @@ const env = { DATABASE_URL: "postgres://x", ANTHROPIC_API_KEY: "k", TELEGRAM_BOT
 
 test("config : valeurs par défaut, variables vides ignorées, erreurs lisibles", () => {
   const c = lireConfig({ ...env, BREVO_API_KEY: "", BUDGET_JOUR_USD: "2.5" });
-  assert.equal(c.MODELE_DIRECTEUR, "claude-opus-5-5");
+  assert.equal(c.MODELE_DIRECTEUR, "claude-sonnet-5-5");
   assert.equal(c.EFFORT_DIRECTEUR, "medium");
   assert.equal(c.BUDGET_JOUR_USD, 2.5);
   assert.equal(c.BREVO_API_KEY, undefined);

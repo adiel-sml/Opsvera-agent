@@ -42,13 +42,13 @@ export interface DependancesBot {
   /** Prépare le brief du matin (agent Finance + ce qui attend Adiel). */
   brief?: () => Promise<string>;
   /** Prépare les idées de publications (agent Marketing) : un message par idée. */
-  idees?: () => Promise<string[]>;
+  idees?: (maintenant?: Date, encore?: boolean) => Promise<string[]>;
   /** Prépare les scripts facecam du jour : un message par script. */
   scripts?: () => Promise<string[]>;
   /** Lance la prospection FlashDevis : les e-mails arrivent en validations, puis un résumé. */
   prospection?: () => Promise<string>;
   /** Contrôle des sites et actions de référencement (agent SEO) : un message par action. */
-  seo?: () => Promise<string[]>;
+  seo?: (maintenant?: Date, force?: boolean) => Promise<string[]>;
   /** Rapport d'affaires de la semaine : un message par affaire. */
   affaires?: () => Promise<string[]>;
   /** Publicités proposées (agent Publicité) : un message par pub. */
@@ -184,7 +184,8 @@ export class Bot {
       }
       await this.d.api.envoyer(m.chat.id, "🔍 Je contrôle tes sites et je regarde ce que les gens cherchent, ça prend quelques minutes…");
       await this.d.api.ecrit(m.chat.id);
-      for (const t of await this.d.seo()) await this.d.api.envoyer(m.chat.id, t);
+      const encore = /\b(encore|quand m[eê]me|force)\b/i.test(texte);
+      for (const t of await this.d.seo(new Date(), encore)) await this.d.api.envoyer(m.chat.id, t);
       return;
     }
     if (texte.startsWith("/affaires")) {
@@ -236,7 +237,8 @@ export class Bot {
         return;
       }
       await this.d.api.ecrit(m.chat.id);
-      for (const t of await this.d.idees()) await this.d.api.envoyer(m.chat.id, t);
+      const encore = /\b(encore|quand m[eê]me|force)\b/i.test(texte);
+      for (const t of await this.d.idees(new Date(), encore)) await this.d.api.envoyer(m.chat.id, t);
       return;
     }
     if (texte.startsWith("/tableau")) {
