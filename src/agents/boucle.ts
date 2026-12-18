@@ -34,6 +34,12 @@ export interface DefinitionAgent {
   outils: Outil[];
 }
 
+/** Une image jointe à la demande (par exemple une capture d'écran envoyée sur Telegram), en base64. */
+export interface ImageEntree {
+  media_type: "image/jpeg" | "image/png" | "image/webp" | "image/gif";
+  data: string;
+}
+
 export interface Limites {
   budgetJourUsd: number;
   maxTours: number;
@@ -68,6 +74,7 @@ export async function executerAgent(p: {
   limites: Limites;
   notifierApprobation: (id: number) => Promise<void>;
   destinatairesAutorises?: string[];
+  images?: ImageEntree[];
 }): Promise<Resultat> {
   const { ia, store, agent, limites } = p;
   const tacheId = p.tacheId ?? null;
@@ -76,14 +83,19 @@ export async function executerAgent(p: {
   const ctx: ContexteOutil = {
     store, agent: agent.nom, tacheId, notifierApprobation: p.notifierApprobation, destinatairesAutorises: p.destinatairesAutorises,
   };
-  const messages: MessageParam[] = [{ role: "user", content: p.entree }];
+  const messages: MessageParam[] = [{
+    role: "user",
+    content: p.images?.length
+      ? [...p.images.map((i) => ({ type: "image" as const, source: { type: "base64" as const, ...i } })), { type: "text" as const, text: p.entree }]
+      : p.entree,
+  }];
   // Les connaissances sur Opsvera et ses applis sont relues dans la base (fiches mises à jour par la veille).
   const system = agent.system.includes(MARQUE_CONNAISSANCES)
     ? agent.system.replace(MARQUE_CONNAISSANCES, await connaissancesActuelles(store))
     : agent.system;
   let cout = 0;
 
-  await store.journaliser({ tache_id: tacheId, agent: agent.nom, type: "demande", contenu: { entree: p.entree } });
+  await store.journaliser({ tache_id: tacheId, agent: agent.nom, type: "demande", contenu: { entree: p.entree, ...(p.images?.length ? { images: p.images.length } : {}) } });
 
   for (let tour = 1; tour <= limites.maxTours; tour++) {
     const depense = await store.coutDuJour();

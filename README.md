@@ -49,6 +49,12 @@ Le plan complet (agents, règles, étapes) est dans [docs/plan.md](docs/plan.md)
   pour refaire ce qui marche ;
 - la commande `/scripts` les envoie tout de suite.
 
+**Réponses aux commentaires :**
+- envoyer au bot une capture d'écran d'un commentaire, ou « /commentaire » suivi du commentaire (avec « #12 » pour
+  préciser la vidéo) ;
+- l'agent choisit : réponse vidéo de 15 à 30 secondes à tourner (texte, plans, réponse écrite), simple réponse écrite,
+  ou ne pas répondre (trolls, sujets glissants). Mêmes règles de contenu que les scripts ; rien n'est publié.
+
 **Bilan du vendredi :**
 - chaque vendredi à 17 h, le bilan des 7 derniers jours : argent encaissé et abonnements (Stripe), messages du site et
   réponses envoyées, tâches, idées de publications, dépense IA, comparés à la semaine d'avant ;
@@ -155,6 +161,7 @@ cd opsvera-agent && git pull && docker compose up -d --build
 | `/brief` | Le brief du matin, tout de suite |
 | `/idees` | Des idées de publications, tout de suite |
 | `/scripts` | Les scripts facecam Ça Joue du jour, tout de suite |
+| `/commentaire …` | La réponse à un commentaire (ou envoyer une capture d'écran) |
 | `/bilan` | Le bilan de la semaine, tout de suite |
 | `/actualiser` | Relire le code des applis pour mettre à jour ce que savent les agents |
 | `/tableau` | Lien vers le tableau de bord web (10 minutes, une seule fois) |

@@ -12,6 +12,8 @@ export interface MiseAJour {
     from?: { id: number; first_name?: string };
     chat: { id: number; type: string };
     text?: string;
+    caption?: string;
+    photo?: { file_id: string; file_size?: number; width: number; height: number }[];
   };
   callback_query?: {
     id: string;
@@ -27,7 +29,12 @@ export interface ApiTelegram {
   repondreBouton(callbackId: string, texte?: string): Promise<void>;
   ecrit(chatId: number): Promise<void>;
   recevoir(offset: number, attenteSecondes: number, signal?: AbortSignal): Promise<MiseAJour[]>;
+  /** Télécharge une photo envoyée au bot et la renvoie en base64 (JPEG). */
+  telechargerPhoto(fileId: string): Promise<string>;
 }
+
+/** Claude accepte des images jusqu'à 5 Mo. */
+export const TAILLE_MAX_PHOTO = 5 * 1024 * 1024;
 
 const LIMITE = 4000; // Telegram refuse les messages de plus de 4096 caractères.
 
@@ -92,6 +99,17 @@ export class TelegramHttp implements ApiTelegram {
 
   async ecrit(chatId: number) {
     await this.appel("sendChatAction", { chat_id: chatId, action: "typing" }).catch(() => {});
+  }
+
+  async telechargerPhoto(fileId: string) {
+    const f = await this.appel<{ file_path?: string; file_size?: number }>("getFile", { file_id: fileId });
+    if (!f.file_path) throw new Error("Telegram getFile : fichier indisponible");
+    if ((f.file_size ?? 0) > TAILLE_MAX_PHOTO) throw new Error("image trop lourde (5 Mo au plus)");
+    const r = await this.f(`https://api.telegram.org/file/bot${this.token}/${f.file_path}`);
+    if (!r.ok) throw new Error(`Telegram fichier : HTTP ${r.status}`);
+    const octets = Buffer.from(await r.arrayBuffer());
+    if (octets.length > TAILLE_MAX_PHOTO) throw new Error("image trop lourde (5 Mo au plus)");
+    return octets.toString("base64");
   }
 
   async recevoir(offset: number, attenteSecondes: number, signal?: AbortSignal) {

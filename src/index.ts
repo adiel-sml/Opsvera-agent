@@ -16,7 +16,8 @@ import { IaClaude } from "./ia.js";
 import { demarrerPlanificateur, tacheNettoyage } from "./planificateur.js";
 import { GitHubLecture } from "./github.js";
 import { creerIdeesSemaine } from "./semaine.js";
-import { creerScriptsJour } from "./scriptsJour.js";
+import { creerReponseCommentaire, creerScriptsJour } from "./scriptsJour.js";
+import { commentaires } from "./agents/commentaires.js";
 import { facecam } from "./agents/facecam.js";
 import { creerVeille, resumeVeille } from "./veille.js";
 import { creerLien } from "./web/acces.js";
@@ -67,6 +68,7 @@ async function main() {
   const scripts = creerScriptsJour({
     ia, store, agent: facecam(cfg.MODELE_SCRIPTS, cfg.EFFORT_SCRIPTS), limites, nombre: cfg.NB_SCRIPTS,
   });
+  const commentaire = creerReponseCommentaire({ ia, store, agent: commentaires(cfg.MODELE_SCRIPTS, cfg.EFFORT_SCRIPTS), limites });
   const idees = creerIdeesSemaine({ ia, store, marketing: marketing(cfg.MODELE_MARKETING, cfg.EFFORT_MARKETING), limites });
   const veille = creerVeille({
     ia, store, github: cfg.GITHUB_TOKEN ? new GitHubLecture(cfg.GITHUB_TOKEN) : undefined,
@@ -82,7 +84,7 @@ async function main() {
   const adresse = urlPublique(cfg);
   const lienTableau = adresse ? async () => `${adresse}/connexion?jeton=${await creerLien(store)}` : undefined;
   bot = new Bot({
-    api, store, actions, gererDemande, brief, idees, scripts, bilan, actualiser, lienTableau,
+    api, store, actions, gererDemande, brief, idees, scripts, commentaire, bilan, actualiser, lienTableau,
     proprietaireFixe: cfg.TELEGRAM_PROPRIETAIRE_ID, budgetJourUsd: cfg.BUDGET_JOUR_USD,
   });
 

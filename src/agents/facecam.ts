@@ -58,10 +58,10 @@ puis 5 à 8 hashtags (dont #cajoue).
 Message final : texte brut pour Telegram, sans Markdown.`;
 
 /** Problèmes d'un script (vide si tout va bien). */
-export function problemesScript(script: string): string[] {
+export function problemesScript(script: string, min = MOTS_MIN, max = MOTS_MAX, duree = "30 à 45 secondes"): string[] {
   const p: string[] = [];
   const mots = script.split(/\s+/).filter((m) => /[\p{L}\p{N}]/u.test(m)).length;
-  if (mots < MOTS_MIN || mots > MOTS_MAX) p.push(`le script fait ${mots} mots, il en faut entre ${MOTS_MIN} et ${MOTS_MAX} (30 à 45 secondes)`);
+  if (mots < min || mots > max) p.push(`le script fait ${mots} mots, il en faut entre ${min} et ${max} (${duree})`);
   if (/[:…]|\.\.\./.test(script)) p.push("pas de « : » ni de « … » dans le script (la voix coupe mal)");
   const courtes = script.split(/(?<=[.!?])\s+/).map((ph) => ph.trim()).filter((ph) => ph && ph.split(/\s+/).length === 1);
   if (courtes.length) p.push(`pas de phrase d'un seul mot (${courtes.slice(0, 3).join(" ")}) : écris une phrase complète`);

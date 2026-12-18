@@ -2,7 +2,8 @@
 // N'obéit qu'à un seul compte Telegram : celui qui envoie /start en premier (ou celui fixé dans .env).
 import type { Approbation, Store } from "../db/store.js";
 import { executerApprobation, type Actions } from "../executeur.js";
-import type { ApiTelegram, MiseAJour } from "./telegram.js";
+import type { DemandeCommentaire } from "../scriptsJour.js";
+import { TAILLE_MAX_PHOTO, type ApiTelegram, type MiseAJour } from "./telegram.js";
 
 const CLE_PROPRIETAIRE = "telegram_proprietaire";
 
@@ -13,6 +14,7 @@ Commandes :
 /attente : les actions qui attendent ta validation
 /brief : le brief du matin, tout de suite
 /scripts : les scripts facecam Ça Joue du jour, tout de suite
+/commentaire suivi d'un commentaire (ou une capture d'écran) : une réponse vidéo à tourner
 /idees : des idées de publications, tout de suite
 /bilan : le bilan de la semaine, tout de suite
 /tableau : un lien pour ouvrir le tableau de bord
@@ -32,6 +34,8 @@ export interface DependancesBot {
   idees?: () => Promise<string[]>;
   /** Prépare les scripts facecam du jour : un message par script. */
   scripts?: () => Promise<string[]>;
+  /** Propose la réponse à un commentaire (texte ou capture d'écran) : un message par réponse. */
+  commentaire?: (d: DemandeCommentaire) => Promise<string[]>;
   /** Prépare le bilan de la semaine (chiffres + priorités du Directeur). */
   bilan?: () => Promise<string>;
   /** Relit le code des applis (veille) et renvoie le compte rendu. */
@@ -92,10 +96,10 @@ export class Bot {
   async traiter(maj: MiseAJour): Promise<void> {
     if (maj.callback_query) return this.traiterBouton(maj.callback_query);
     const m = maj.message;
-    if (!m?.text || !m.from || m.chat.type !== "private") return;
+    if (!m?.from || m.chat.type !== "private" || (!m.text && !m.photo?.length)) return;
 
     let proprio = await this.proprietaire();
-    const texte = m.text.trim();
+    const texte = (m.text ?? m.caption ?? "").trim();
 
     if (texte.startsWith("/start") && proprio === null) {
       await this.d.store.setParametre(CLE_PROPRIETAIRE, m.from.id);
@@ -153,6 +157,12 @@ export class Bot {
       for (const t of await this.d.scripts()) await this.d.api.envoyer(m.chat.id, t);
       return;
     }
+    // Une capture d'écran, ou un message qui commence par « /commentaire » ou « commentaire » : réponse à un commentaire.
+    const commande = /^\/?(commentaire|reponse|réponse)\b[\s:]*/i.exec(texte);
+    if (m.photo?.length || commande) {
+      await this.repondreCommentaire(m.chat.id, commande ? texte.slice(commande[0].length) : texte, m.photo);
+      return;
+    }
     if (texte.startsWith("/idees") || texte.startsWith("/idées")) {
       if (!this.d.idees) {
         await this.d.api.envoyer(m.chat.id, "L'agent Marketing n'est pas encore en service.");
@@ -202,6 +212,33 @@ export class Bot {
     reponse = texteBrut(reponse);
     await this.d.store.ajouterEchange("directeur", reponse);
     await this.d.api.envoyer(m.chat.id, reponse);
+  }
+
+  private async repondreCommentaire(chatId: number, texte: string, photo: NonNullable<MiseAJour["message"]>["photo"]) {
+    if (!this.d.commentaire) {
+      await this.d.api.envoyer(chatId, "Les réponses aux commentaires ne sont pas encore en service.");
+      return;
+    }
+    if (!texte.trim() && !photo?.length) {
+      await this.d.api.envoyer(chatId,
+        "Envoie le commentaire après /commentaire (par exemple « /commentaire #12 Léa : mon copain gagne toujours »), ou envoie directement une capture d'écran du commentaire.");
+      return;
+    }
+    await this.d.api.ecrit(chatId);
+    const images: DemandeCommentaire["images"] = [];
+    if (photo?.length) {
+      // Telegram propose plusieurs tailles : on prend la plus grande qui reste sous la limite de Claude.
+      const choix = [...photo].reverse().find((p) => (p.file_size ?? 0) <= TAILLE_MAX_PHOTO);
+      try {
+        if (!choix) throw new Error("image trop lourde (5 Mo au plus)");
+        images.push({ media_type: "image/jpeg", data: await this.d.api.telechargerPhoto(choix.file_id) });
+      } catch (e) {
+        await this.d.store.journaliser({ agent: "bot", type: "erreur", contenu: { photo: true, erreur: e instanceof Error ? e.message : String(e) } });
+        await this.d.api.envoyer(chatId, "Je n'ai pas pu lire la capture d'écran. Réessaie, ou recopie le commentaire après /commentaire.");
+        return;
+      }
+    }
+    for (const t of await this.d.commentaire({ texte, images })) await this.d.api.envoyer(chatId, t);
   }
 
   private async resumeTaches(): Promise<string> {

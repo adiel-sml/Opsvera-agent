@@ -440,7 +440,7 @@ ${erreurs.length ? html`<div class="liste">${erreurs.map((l) => ligneJournal(l, 
 
 function carteTache(t: Tache, maintenant: Date): Html {
   return html`<article class="fiche"><h3><span class="num">#${t.id}</span> ${t.titre}</h3>
-<div class="pied">${statut(STATUTS_TACHE[t.statut] ?? t.statut, TON[t.statut])}${tag(nomAgent(t.agent))}${t.source === "formulaire" ? tag("Formulaire du site") : ""}${t.source === "marketing" ? tag("Idée de publication") : ""}${t.source === "facecam" ? tag("Script facecam") : ""}
+<div class="pied">${statut(STATUTS_TACHE[t.statut] ?? t.statut, TON[t.statut])}${tag(nomAgent(t.agent))}${t.source === "formulaire" ? tag("Formulaire du site") : ""}${t.source === "marketing" ? tag("Idée de publication") : ""}${t.source === "facecam" ? tag("Script facecam") : ""}${t.source === "commentaire" ? tag("Réponse à un commentaire") : ""}
 <span>Mise à jour ${depuis(t.maj_le, maintenant)}</span></div>
 ${t.description ? html`<details class="plus"><summary>Voir le détail ${icone("bas")}</summary><div class="texte">${t.description}</div></details>` : ""}</article>`;
 }
