@@ -51,6 +51,10 @@ export class FauxTelegram implements ApiTelegram {
     this.reponsesBoutons.push({ id, texte });
   }
   async ecrit() {}
+  commandes: { commande: string; description: string }[] = [];
+  async definirCommandes(c: { commande: string; description: string }[]) {
+    this.commandes = c;
+  }
   photos: string[] = [];
   async telechargerPhoto(fileId: string) {
     this.photos.push(fileId);

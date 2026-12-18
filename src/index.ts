@@ -5,7 +5,7 @@ import { finance } from "./agents/finance.js";
 import { marketing } from "./agents/marketing.js";
 import { bilanDirecteur, creerBilan } from "./bilan.js";
 import { creerBrief } from "./brief.js";
-import { Bot, ecouter } from "./canaux/bot.js";
+import { Bot, COMMANDES, ecouter } from "./canaux/bot.js";
 import { creerServeurHttp } from "./canaux/http.js";
 import { TelegramHttp } from "./canaux/telegram.js";
 import { lireConfig, urlPublique } from "./config.js";
@@ -140,6 +140,10 @@ async function main() {
   }
 
   const proprio = await bot.proprietaire();
+  bot.publierCommandes().then(
+    () => console.log(`Menu Telegram publié (${COMMANDES.length} raccourcis).`),
+    (e) => console.error("Menu Telegram non publié :", e instanceof Error ? e.message : e),
+  );
   console.log(
     `Hub Opsvera démarré (Directeur : ${cfg.MODELE_DIRECTEUR}, budget ${cfg.BUDGET_JOUR_USD} $/jour). ` +
       (proprio ? "Bot déjà lié à un compte Telegram." : "Envoie /start au bot pour le lier à ton compte Telegram."),
