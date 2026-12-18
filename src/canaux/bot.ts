@@ -15,6 +15,7 @@ export const COMMANDES: { commande: string; description: string }[] = [
   { commande: "scripts", description: "Les scripts facecam Ça Joue, tout de suite" },
   { commande: "commentaire", description: "Répondre à un commentaire (ajoute le texte ou une capture)" },
   { commande: "prospection", description: "Chercher des artisans à contacter pour FlashDevis" },
+  { commande: "seo", description: "Contrôler les sites et voir quoi améliorer sur Google" },
   { commande: "idees", description: "Des idées de publications, tout de suite" },
   { commande: "brief", description: "Le brief du matin (argent, abonnements), tout de suite" },
   { commande: "bilan", description: "Le bilan de la semaine, tout de suite" },
@@ -44,6 +45,8 @@ export interface DependancesBot {
   scripts?: () => Promise<string[]>;
   /** Lance la prospection FlashDevis : les e-mails arrivent en validations, puis un résumé. */
   prospection?: () => Promise<string>;
+  /** Contrôle des sites et actions de référencement (agent SEO) : un message par action. */
+  seo?: () => Promise<string[]>;
   /** Propose la réponse à un commentaire (texte ou capture d'écran) : un message par réponse. */
   commentaire?: (d: DemandeCommentaire) => Promise<string[]>;
   /** Prépare le bilan de la semaine (chiffres + priorités du Directeur). */
@@ -166,6 +169,16 @@ export class Bot {
       await this.d.api.envoyer(m.chat.id, "🔎 Je cherche des artisans à contacter, ça prend quelques minutes…");
       await this.d.api.ecrit(m.chat.id);
       await this.d.api.envoyer(m.chat.id, await this.d.prospection());
+      return;
+    }
+    if (texte.startsWith("/seo")) {
+      if (!this.d.seo) {
+        await this.d.api.envoyer(m.chat.id, "L'agent SEO n'est pas encore en service.");
+        return;
+      }
+      await this.d.api.envoyer(m.chat.id, "🔍 Je contrôle tes sites et je regarde ce que les gens cherchent, ça prend quelques minutes…");
+      await this.d.api.ecrit(m.chat.id);
+      for (const t of await this.d.seo()) await this.d.api.envoyer(m.chat.id, t);
       return;
     }
     if (texte.startsWith("/bilan")) {

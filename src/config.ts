@@ -31,9 +31,9 @@ const Schema = z.object({
   EFFORT_SCRIPTS: Effort.default("medium"),
   // Prospection FlashDevis : artisans du bâtiment créés récemment (clé gratuite de l'API Sirene de l'INSEE).
   INSEE_SIRENE_CLE: z.string().optional(),
-  HEURE_PROSPECTION: z.coerce.number().int().min(0).max(23).default(10),
+  HEURE_PROSPECTION: z.coerce.number().int().min(0).max(23).default(17),
   /** Jours de prospection (1 = lundi … 7 = dimanche), séparés par des virgules. */
-  JOURS_PROSPECTION: z.string().default("2,4")
+  JOURS_PROSPECTION: z.string().default("5")
     .transform((s) => [...new Set(s.split(",").map((x) => Number(x.trim())).filter((n) => Number.isInteger(n) && n >= 1 && n <= 7))]),
   NB_PROSPECTS: z.coerce.number().int().min(1).max(10).default(3),
   PROSPECTION_AGE_MIN_JOURS: z.coerce.number().int().min(0).max(365).default(21),
@@ -43,6 +43,17 @@ const Schema = z.object({
   MODELE_PROSPECTION: z.string().default("claude-sonnet-5-5"),
   EFFORT_PROSPECTION: Effort.default("medium"),
   SIGNATURE_PROSPECTION: z.string().default("Adiel Sanga — Opsvera\ncontact@opsvera.fr").transform((s) => s.replace(/\\n/g, "\n")),
+
+  // Référencement (SEO) : contrôle des sites et actions proposées, une fois par semaine.
+  /** Sites contrôlés, séparés par des virgules. */
+  SITES_SEO: z.string().default("https://opsvera.fr,https://flashdevis.opsvera.fr,https://cajoue.opsvera.fr,https://splitease.opsvera.fr")
+    .transform((s) => s.split(",").map((x) => x.trim()).filter((x) => /^https?:\/\//.test(x))),
+  JOUR_SEO: z.coerce.number().int().min(1).max(7).default(3),
+  HEURE_SEO: z.coerce.number().int().min(0).max(23).default(11),
+  MODELE_SEO: z.string().default("claude-sonnet-5-5"),
+  EFFORT_SEO: Effort.default("low"),
+  /** Recherches web au plus par passage (0,01 $ chacune). */
+  SEO_RECHERCHES: z.coerce.number().int().min(0).max(15).default(5),
 
   JOUR_BILAN: z.coerce.number().int().min(1).max(7).default(5),
   HEURE_BILAN: z.coerce.number().int().min(0).max(23).default(17),

@@ -23,6 +23,7 @@ import { creerVeille, resumeVeille } from "./veille.js";
 import { creerLien } from "./web/acces.js";
 import { StripeLecture } from "./stripe.js";
 import { creerProspection } from "./prospection.js";
+import { creerSeo } from "./seo.js";
 import { SireneLecture } from "./sirene.js";
 import { lienDesinscription } from "./web/desinscription.js";
 
@@ -99,9 +100,13 @@ async function main() {
     lienDesinscription: lienDesinscrire,
     notifierApprobation: (id) => bot.notifierApprobation(id),
   });
+  const seo = creerSeo({
+    ia, store, limites,
+    reglages: { sites: cfg.SITES_SEO, modele: cfg.MODELE_SEO, effort: cfg.EFFORT_SEO, recherches: cfg.SEO_RECHERCHES },
+  });
   const lienTableau = adresse ? async () => `${adresse}/connexion?jeton=${await creerLien(store)}` : undefined;
   bot = new Bot({
-    api, store, actions, gererDemande, brief, idees, scripts, commentaire, prospection, bilan, actualiser, lienTableau,
+    api, store, actions, gererDemande, brief, idees, scripts, commentaire, prospection, seo, bilan, actualiser, lienTableau,
     proprietaireFixe: cfg.TELEGRAM_PROPRIETAIRE_ID, budgetJourUsd: cfg.BUDGET_JOUR_USD,
   });
 
@@ -124,6 +129,7 @@ async function main() {
         prospection: `Le ${cfg.JOURS_PROSPECTION.map(nomJour).join(" et le ")} à ${cfg.HEURE_PROSPECTION} h, ou avec /prospection`,
         scripts: `Chaque jour à ${cfg.HEURE_SCRIPTS} h, ou avec /scripts`,
         marketing: `Le ${nomJour(cfg.JOUR_IDEES)} à ${cfg.HEURE_IDEES} h, ou avec /idees`,
+        seo: `Le ${nomJour(cfg.JOUR_SEO)} à ${cfg.HEURE_SEO} h, ou avec /seo`,
         finance: `Chaque jour à ${cfg.HEURE_BRIEF} h, ou avec /brief`,
       },
     },
@@ -167,6 +173,7 @@ async function main() {
     ? `Prospection FlashDevis : ${cfg.NB_PROSPECTS} e-mail(s) à valider à ${cfg.HEURE_PROSPECTION} h, `
       + `jours ${cfg.JOURS_PROSPECTION.join(",")} (${cfg.MODELE_PROSPECTION}, ${cfg.PROSPECTION_DEPARTEMENTS.length ? `départements ${cfg.PROSPECTION_DEPARTEMENTS.join(",")}` : "toute la France"}).`
     : "INSEE_SIRENE_CLE absente : la prospection FlashDevis reste en pause.");
+  console.log(`Référencement le ${JOURS[cfg.JOUR_SEO - 1]} à ${cfg.HEURE_SEO} h : ${cfg.SITES_SEO.length} site(s) contrôlé(s) (${cfg.MODELE_SEO}).`);
   console.log(`Bilan de la semaine le ${JOURS[cfg.JOUR_BILAN - 1]} à ${cfg.HEURE_BILAN} h (Directeur : ${cfg.MODELE_DIRECTEUR}).`);
   if (!cfg.BREVO_API_KEY) console.log("BREVO_API_KEY absente : les e-mails validés ne pourront pas partir.");
 
@@ -189,6 +196,7 @@ async function main() {
         nom: "prospection", heure: cfg.HEURE_PROSPECTION, jours: cfg.JOURS_PROSPECTION,
         executer: async (m) => { if (cfg.INSEE_SIRENE_CLE) await bot.prevenir(await prospection(m)); },
       },
+      { nom: "seo", heure: cfg.HEURE_SEO, jours: [cfg.JOUR_SEO], executer: async (m) => bot.prevenirTous(await seo(m)) },
       { nom: "bilan", heure: cfg.HEURE_BILAN, jours: [cfg.JOUR_BILAN], executer: async (m) => bot.prevenir(await bilan(m)) },
       { nom: "idees", heure: cfg.HEURE_IDEES, jours: [cfg.JOUR_IDEES], executer: async (m) => bot.prevenirTous(await idees(m)) },
     ],
