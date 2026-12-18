@@ -97,8 +97,8 @@ export const POSTES: Poste[] = [
     role: "Chaque lundi, des idées de publications pour Instagram, LinkedIn et les autres réseaux." },
   { id: "seo", nom: "Référencement (SEO)", pole: "Marketing", journal: "seo", sources: ["seo"],
     role: "Chaque semaine, contrôle tes sites et propose quoi corriger ou écrire pour mieux sortir sur Google." },
-  { id: "pub", nom: "Publicité", pole: "Marketing", journal: "pub", bientot: true,
-    role: "Proposer quelle vidéo booster, pour qui et avec quel budget. Rien n'est dépensé sans ton accord." },
+  { id: "pub", nom: "Publicité", pole: "Marketing", journal: "pub", sources: ["pub"],
+    role: "Chaque dimanche, propose quelle vidéo booster, pour qui et avec quel petit budget. Rien n'est dépensé sans toi." },
   { id: "finance", nom: "Brief du matin", pole: "Finance", journal: "finance",
     role: "Chaque matin : l'argent encaissé, les abonnements, les impayés et ce qui t'attend (Stripe, en lecture seule)." },
   { id: "veille", nom: "Veille des applis", pole: "Coulisses", journal: "veille",
@@ -676,6 +676,11 @@ function resultatsPoste(p: Poste, d: DonneesEquipe, lignes: LigneJournal[], main
         ["Retenues", n(taches.filter((t) => t.statut === "en_cours" || t.statut === "terminee").length)],
         ["Écartées", n(taches.filter((t) => t.statut === "annulee").length)],
       ];
+    case "pub": {
+      const lancees = taches.filter((t) => t.statut === "terminee");
+      const depense = lancees.reduce((s, t) => s + Number(/Résultat[^\n]*?([\d\s\u202f.,]+)\s*€ dépensés/.exec(t.description)?.[1].replace(/[\s\u202f]/g, "").replace(",", ".") ?? 0), 0);
+      return [["Pubs proposées", n(taches.length)], ["Lancées", n(lancees.length)], ["Dépensé en pub", `${depense.toLocaleString("fr-FR", { maximumFractionDigits: 2 })} €`, "ce que tu as noté"]];
+    }
     case "seo":
       return [["Actions proposées", n(taches.length)], ["Faites", n(publiees)], ["Écartées", n(taches.filter((t) => t.statut === "annulee").length)]];
     case "finance":
@@ -691,6 +696,7 @@ const NOTE_ARGENT: Record<string, string> = {
   commercial: "Les ventes ne sont pas encore reliées à un agent : l'argent encaissé est dans le brief du matin et le bilan du vendredi.",
   prospection: "Quand un artisan répond ou s'abonne, dis-le au Directeur : il le note. Les ventes ne sont pas encore reliées automatiquement.",
   rapporteur: "Une affaire rapporte quand tu la fais : dis au Directeur « je retiens #12 » puis « faite #12 », et ce qu'elle a donné.",
+  pub: "Dis au Directeur ce qu'une pub a donné (« pub #12 : 8 €, 6 000 vues, 3 achats ») : l'agent refait ce qui rapporte.",
   seo: "L'effet sur Google se voit en semaines. Pour mesurer les visites venues de Google, il faudra relier la Search Console (plus tard).",
   scripts: "Note tes vues au bot (« publiée #12, 3 400 vues ») : c'est ce qui mesure ce que rapporte cet agent.",
   commentaires: "Note tes vues au bot (« publiée #12, 3 400 vues ») : c'est ce qui mesure ce que rapporte cet agent.",
@@ -726,6 +732,7 @@ const HORAIRES_DEFAUT: Record<string, string> = {
   prospection: "Le vendredi à 17 h, ou avec /prospection",
   seo: "Le mercredi à 11 h, ou avec /seo",
   rapporteur: "Le samedi à 10 h, ou avec /affaires",
+  pub: "Le dimanche à 11 h, ou avec /pub",
   scripts: "Chaque jour à 9 h, ou avec /scripts",
   commentaires: "Quand tu envoies un commentaire (/commentaire ou capture d'écran)",
   marketing: "Le lundi à 9 h, ou avec /idees",

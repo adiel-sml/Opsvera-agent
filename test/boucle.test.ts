@@ -36,7 +36,7 @@ test("les outils sont décrits à Claude par un schéma JSON propre", async () =
   const ia = new FauxClaude([texte("ok")]);
   await lancer(ia).resultat;
   const outils = ia.requetes[0].outils;
-  assert.deepEqual(outils.map((o) => o.name), ["creer_tache", "lister_taches", "mettre_a_jour_tache", "noter_video", "proposer_email", "enregistrer_connaissance"]);
+  assert.deepEqual(outils.map((o) => o.name), ["creer_tache", "lister_taches", "mettre_a_jour_tache", "noter_video", "noter_pub", "proposer_email", "enregistrer_connaissance"]);
   const email = outils.find((o) => o.name === "proposer_email")!.input_schema as Record<string, unknown>;
   assert.equal(email.type, "object");
   assert.equal("$schema" in email, false);

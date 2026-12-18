@@ -112,7 +112,7 @@ test("tableau : sans session, rien n'est visible ; le lien du bot ouvre une sess
     }
     assert.equal((await avec("/tableau/inconnu")).status, 404);
     assert.equal((await avec("/tableau/equipe/inconnu")).status, 404);
-    assert.equal((await avec("/tableau/equipe/pub")).status, 404, "un poste à venir n'a pas de fiche");
+    assert.equal((await avec("/tableau/equipe/pub")).status, 200);
     const police = await fetch(url + "/tableau/police/inter.woff2");
     assert.equal(police.status, 200, "la police est servie sans session");
     assert.equal(police.headers.get("content-type"), "font/woff2");
@@ -153,7 +153,7 @@ test("équipe : organigramme, fiche d'agent avec coût et résultats, activité 
   assert.match(equipe, /Organigramme/);
   for (const nom of ["Directeur", "Scripts facecam", "Prospection", "Brief du matin", "Veille"]) assert.match(equipe, new RegExp(nom));
   assert.match(equipe, /href="\/tableau\/equipe\/scripts"/);
-  assert.match(equipe, /Bientôt/);
+  assert.doesNotMatch(equipe, /Bientôt/, "tous les postes sont en service");
 
   const fiche = await pageAgent(store, "scripts", { scripts: "Chaque jour à 7 h" }, maintenant);
   assert.ok(fiche);
@@ -163,7 +163,7 @@ test("équipe : organigramme, fiche d'agent avec coût et résultats, activité 
   assert.doesNotMatch(fiche, /0,25 \$/, "le coût d'un autre poste n'est pas compté");
   assert.match(fiche, /Ce qu'il rapporte/);
   assert.match(fiche, /le bluff du siècle/);
-  assert.equal(await pageAgent(store, "pub"), null, "un poste à venir n'a pas de fiche");
+  assert.ok(await pageAgent(store, "pub"));
   assert.equal(await pageAgent(store, "personne"), null);
 
   const activite = await pageJournal(store, new URLSearchParams());

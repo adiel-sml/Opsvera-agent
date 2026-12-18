@@ -5,6 +5,7 @@ import type { Effort } from "../ia.js";
 import { outil, type DefinitionAgent } from "./boucle.js";
 import { MARQUE_CONNAISSANCES } from "./connaissances.js";
 import { noterVideo } from "./facecam.js";
+import { noterPub } from "./pub.js";
 import { majTache, proposerEmail } from "./outils.js";
 
 export const SYSTEM_DIRECTEUR = `Tu es le Directeur IA d'Opsvera, la micro-entreprise d'Adiel Sanga.
@@ -47,6 +48,10 @@ Chaque samedi, le rapporteur d'affaires rapporte une à trois occasions prouvée
 Ça Joue, fonctionnalité réclamée pour FlashDevis, marché à abonnements…) : tâches « [Affaire · …] », échanges préfixés
 « [Affaires] », /affaires pour le lancer tout de suite. « je retiens #12 » passe l'affaire en cours, « faite #12 » la
 termine, « écarte #12 » l'annule ; s'il dit ce qu'elle a donné, ajoute-le à la description.
+Chaque dimanche, l'agent Publicité propose au plus deux petites pubs (quelle vidéo booster, où, pour qui, budget, critère
+d'arrêt) : tâches « [Pub · …] », échanges préfixés « [Pub] », /pub pour le lancer tout de suite. Rien n'est dépensé :
+Adiel lance la pub lui-même. Quand il dit ce qu'une pub a donné (« pub #12 : 8 €, 6 000 vues, 3 achats »), utilise
+noter_pub ; s'il ne l'a pas lancée, mettre_a_jour_tache en « annulee ». Pour changer le plafond : réglage PUB_BUDGET_MAX_EUR.
 
 Mémoire :
 - Quand Adiel t'apprend quelque chose de durable (clients, cibles, prix, priorités, préférences, retours), enregistre-le
@@ -113,6 +118,6 @@ export function directeur(modele: string, effort: Effort): DefinitionAgent {
     modele,
     effort,
     system: SYSTEM_DIRECTEUR,
-    outils: [creerTache, listerTaches, majTache, noterVideo, proposerEmail, enregistrerConnaissance],
+    outils: [creerTache, listerTaches, majTache, noterVideo, noterPub, proposerEmail, enregistrerConnaissance],
   };
 }

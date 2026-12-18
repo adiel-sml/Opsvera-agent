@@ -63,6 +63,15 @@ const Schema = z.object({
   /** Recherches web au plus par rapport (0,01 $ chacune). */
   RAPPORT_RECHERCHES: z.coerce.number().int().min(1).max(15).default(8),
 
+  // Publicité : une fois par semaine (7 = dimanche), au plus deux pubs proposées ; rien n'est dépensé sans Adiel.
+  JOUR_PUB: z.coerce.number().int().min(1).max(7).default(7),
+  HEURE_PUB: z.coerce.number().int().min(0).max(23).default(11),
+  MODELE_PUB: z.string().default("claude-sonnet-5-5"),
+  EFFORT_PUB: Effort.default("low"),
+  /** Budget de pub proposé au plus par semaine, en euros (toutes pubs comprises). */
+  PUB_BUDGET_MAX_EUR: z.coerce.number().min(1).max(500).default(20),
+  PUB_RECHERCHES: z.coerce.number().int().min(0).max(10).default(0),
+
   JOUR_BILAN: z.coerce.number().int().min(1).max(7).default(5),
   HEURE_BILAN: z.coerce.number().int().min(0).max(23).default(17),
   EFFORT_BILAN: Effort.default("medium"),
