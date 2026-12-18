@@ -1,13 +1,15 @@
 // Petite adresse web du hub : reçoit les messages du formulaire de contact du site opsvera.fr.
 // Seul le site, qui connaît HUB_SECRET, peut y déposer un message.
 import { createHash, timingSafeEqual } from "node:crypto";
+import { readFile } from "node:fs/promises";
+import { createRequire } from "node:module";
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from "node:http";
 import { z } from "zod";
 import type { Store } from "../db/store.js";
 import type { Contact } from "../hub.js";
 import { COOKIE_EFFACE, cookieSession, fermerSession, lireCookie, NOM_COOKIE, sessionValide, utiliserLien } from "../web/acces.js";
 import {
-  pageApercu, pageConnaissances, pageConnexion, pageJournal, pageNonConnecte, pagePropositions, pageTaches,
+  CHEMIN_POLICE, pageApercu, pageConnaissances, pageConnexion, pageJournal, pageNonConnecte, pagePropositions, pageTaches,
 } from "../web/pages.js";
 
 const TAILLE_MAX = 20_000;
@@ -36,7 +38,7 @@ function repondre(res: ServerResponse, statut: number, corps: unknown): void {
 const ENTETES_PAGE = {
   "content-type": "text/html; charset=utf-8",
   "cache-control": "no-store",
-  "content-security-policy": "default-src 'none'; style-src 'unsafe-inline'; form-action 'self'; frame-ancestors 'none'; base-uri 'none'",
+  "content-security-policy": "default-src 'none'; style-src 'unsafe-inline'; font-src 'self'; img-src data:; form-action 'self'; frame-ancestors 'none'; base-uri 'none'",
   "x-content-type-options": "nosniff",
   "referrer-policy": "no-referrer",
   "x-robots-tag": "noindex, nofollow",
@@ -107,6 +109,12 @@ export function creerServeurHttp(p: {
   });
 }
 
+let police: Promise<Buffer | null> | undefined;
+function lirePolice(): Promise<Buffer | null> {
+  police ??= readFile(createRequire(import.meta.url).resolve("@fontsource-variable/inter/files/inter-latin-wght-normal.woff2")).catch(() => null);
+  return police;
+}
+
 async function servirTableau(
   req: IncomingMessage,
   res: ServerResponse,
@@ -132,6 +140,13 @@ async function servirTableau(
     await fermerSession(t.store, cookie);
     res.writeHead(303, { location: "/tableau", "set-cookie": COOKIE_EFFACE, "cache-control": "no-store" });
     return void res.end();
+  }
+  // La police Inter (celle du site opsvera.fr) : publique, servie sans session pour la page de connexion aussi.
+  if (chemin === CHEMIN_POLICE && req.method === "GET") {
+    const police = await lirePolice();
+    if (!police) return envoyerPage(res, 404, pageNonConnecte("Introuvable."));
+    res.writeHead(200, { "content-type": "font/woff2", "cache-control": "public, max-age=31536000, immutable", "x-content-type-options": "nosniff" });
+    return void res.end(police);
   }
   if (req.method !== "GET") return envoyerPage(res, 405, pageNonConnecte("Méthode non permise."));
   if (!(await sessionValide(t.store, cookie))) return envoyerPage(res, 401, pageNonConnecte());

@@ -43,7 +43,7 @@ test("cookies et échappement HTML", () => {
 
 test("histogramme : 14 jours, jours sans dépense à zéro, table des chiffres", () => {
   const h = String(histogramme([{ jour: "2026-12-18", agent: "directeur", cout: 0.2 }, { jour: "2026-12-18", agent: "finance", cout: 0.05 }, { jour: "2026-12-10", agent: "x", cout: 0.1 }], "2026-12-18"));
-  assert.equal(h.match(/class="col"/g)?.length, 14);
+  assert.equal(h.match(/class="col[" ]/g)?.length, 14);
   assert.match(h, /height:100\.0%/);
   assert.match(h, /height:40\.0%/);
   assert.match(h, /Total 0,35 \$/);
@@ -111,6 +111,11 @@ test("tableau : sans session, rien n'est visible ; le lien du bot ouvre une sess
       assert.equal((await avec(p)).status, 200, p);
     }
     assert.equal((await avec("/tableau/inconnu")).status, 404);
+    const police = await fetch(url + "/tableau/police/inter.woff2");
+    assert.equal(police.status, 200, "la police est servie sans session");
+    assert.equal(police.headers.get("content-type"), "font/woff2");
+    assert.ok((await police.arrayBuffer()).byteLength > 10_000);
+    assert.match(apercu.headers.get("content-security-policy")!, /font-src 'self'/);
 
     const sortie = await fetch(`${url}/deconnexion`, { method: "POST", redirect: "manual", headers: { cookie: cookie.split(";")[0] } });
     assert.equal(sortie.status, 303);
