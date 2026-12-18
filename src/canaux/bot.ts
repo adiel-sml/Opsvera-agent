@@ -13,6 +13,7 @@ Commandes :
 /attente : les actions qui attendent ta validation
 /brief : le brief du matin, tout de suite
 /idees : des idées de publications, tout de suite
+/actualiser : relire le code des applis pour mettre à jour ce que savent les agents
 /cout : la dépense IA du jour
 /aide : ce message`;
 
@@ -26,6 +27,8 @@ export interface DependancesBot {
   brief?: () => Promise<string>;
   /** Prépare les idées de publications (agent Marketing) : un message par idée. */
   idees?: () => Promise<string[]>;
+  /** Relit le code des applis (veille) et renvoie le compte rendu. */
+  actualiser?: () => Promise<string>;
   proprietaireFixe?: number;
   budgetJourUsd: number;
 }
@@ -130,6 +133,16 @@ export class Bot {
       }
       await this.d.api.ecrit(m.chat.id);
       for (const t of await this.d.idees()) await this.d.api.envoyer(m.chat.id, t);
+      return;
+    }
+    if (texte.startsWith("/actualiser")) {
+      if (!this.d.actualiser) {
+        await this.d.api.envoyer(m.chat.id, "La mise à jour des connaissances n'est pas encore en service.");
+        return;
+      }
+      await this.d.api.envoyer(m.chat.id, "Je relis le code des applis, ça prend une à deux minutes…");
+      await this.d.api.ecrit(m.chat.id);
+      await this.d.api.envoyer(m.chat.id, await this.d.actualiser());
       return;
     }
     if (texte.startsWith("/cout")) {

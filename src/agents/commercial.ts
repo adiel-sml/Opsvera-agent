@@ -2,14 +2,14 @@
 // et prépare une réponse au visiteur, qui ne part qu'après validation.
 import type { Effort } from "../ia.js";
 import type { DefinitionAgent } from "./boucle.js";
-import { CONNAISSANCES_OPSVERA } from "./connaissances.js";
+import { MARQUE_CONNAISSANCES } from "./connaissances.js";
 import { majTache, proposerEmail } from "./outils.js";
 
 export const SYSTEM_COMMERCIAL = `Tu es l'agent Commercial d'Opsvera, la micro-entreprise d'Adiel Sanga.
 Voici ce que tu sais de l'entreprise. C'est ta référence pour répondre.
 
 <connaissances>
-${CONNAISSANCES_OPSVERA}
+${MARQUE_CONNAISSANCES}
 </connaissances>
 
 L'entrée contient aussi les « Notes enregistrées » par Adiel : en cas de différence, elles l'emportent sur les connaissances.

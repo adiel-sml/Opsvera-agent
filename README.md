@@ -35,6 +35,12 @@ Le plan complet (agents, règles, étapes) est dans [docs/plan.md](docs/plan.md)
 - les règles de communication sont vérifiées par le code : jamais « gratuit », pas de prix, pas de +18 ni de #apéro,
   pas de GoWithMe.
 
+**Connaissances à jour :**
+- chaque nuit à 4 h, le hub relit le code des applis sur GitHub (FlashDevis, Ça Joue, SplitEase) et met à jour la fiche
+  de chaque appli que lisent tous les agents. Une appli n'est relue que si son dépôt a de nouveaux commits ;
+- tu reçois sur Telegram ce qui a changé (nouveau jeu, prix modifié…), et une alerte si un dépôt n'a pas pu être lu ;
+- la commande `/actualiser` relit tout de suite.
+
 ## Ce qu'il te faut
 
 1. **Une clé API Anthropic** : sur [console.anthropic.com](https://console.anthropic.com), crée un compte (ce n'est pas
@@ -72,6 +78,11 @@ Chaque mise à jour de la branche `main` est mise en ligne automatiquement. Coû
 (aucune écriture). Copie la clé (`rk_live_…`) dans la variable `STRIPE_CLE` du service sur Railway. Si une appli a son
 propre compte Stripe, mets sa clé dans `STRIPE_CLE_2` (et des noms dans `STRIPE_NOM` / `STRIPE_NOM_2`). Ajoute aussi
 `URSSAF_PERIODICITE` (`mensuelle` ou `trimestrielle`).
+
+**Relier GitHub (connaissances à jour).** Sur GitHub : **Settings**, **Developer settings**, **Personal access tokens**,
+**Fine-grained tokens**, **Generate new token**. Nom « Hub Opsvera (lecture) », propriétaire `adiel-sml`, accès
+**Only select repositories** (flashdevis, ca-joue, SplitEaseV2), permission **Contents : Read-only** et rien d'autre.
+Copie le jeton (`github_pat_…`) dans la variable `GITHUB_TOKEN` du service sur Railway.
 
 **Relier le formulaire du site (étape 2).** Dans **Settings**, **Networking**, **Generate Domain** donne une adresse
 publique au hub. Ajoute la variable `HUB_SECRET` (au moins 32 caractères aléatoires). Côté Vercel, dans le projet du
@@ -123,6 +134,7 @@ cd opsvera-agent && git pull && docker compose up -d --build
 | `/cout` | Dépense IA du jour |
 | `/brief` | Le brief du matin, tout de suite |
 | `/idees` | Des idées de publications, tout de suite |
+| `/actualiser` | Relire le code des applis pour mettre à jour ce que savent les agents |
 | `/aide` | Rappel des commandes |
 
 ## Sécurité

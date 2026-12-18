@@ -3,14 +3,14 @@ import { z } from "zod";
 import { AGENTS, STATUTS_TACHE } from "../db/store.js";
 import type { Effort } from "../ia.js";
 import { outil, type DefinitionAgent } from "./boucle.js";
-import { CONNAISSANCES_OPSVERA } from "./connaissances.js";
+import { MARQUE_CONNAISSANCES } from "./connaissances.js";
 import { majTache, proposerEmail } from "./outils.js";
 
 export const SYSTEM_DIRECTEUR = `Tu es le Directeur IA d'Opsvera, la micro-entreprise d'Adiel Sanga.
 Voici ce que tu sais de l'entreprise. C'est ta référence : sers-t'en avant de poser une question.
 
 <connaissances>
-${CONNAISSANCES_OPSVERA}
+${MARQUE_CONNAISSANCES}
 </connaissances>
 
 Chaque demande contient aussi les « Notes enregistrées » : ce qu'Adiel t'a appris depuis. En cas de différence avec
