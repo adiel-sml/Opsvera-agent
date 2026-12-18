@@ -3,6 +3,7 @@ import { commercial } from "./agents/commercial.js";
 import { directeur } from "./agents/directeur.js";
 import { finance } from "./agents/finance.js";
 import { marketing } from "./agents/marketing.js";
+import { bilanDirecteur, creerBilan } from "./bilan.js";
 import { creerBrief } from "./brief.js";
 import { Bot, ecouter } from "./canaux/bot.js";
 import { creerServeurHttp } from "./canaux/http.js";
@@ -58,6 +59,9 @@ async function main() {
     limites,
     reglages: { periodiciteUrssaf: cfg.URSSAF_PERIODICITE, seuilTvaEur: cfg.SEUIL_TVA_EUR },
   });
+  const bilan = creerBilan({
+    ia, store, stripe: stripe.relie ? stripe : undefined, directeur: bilanDirecteur(cfg.MODELE_DIRECTEUR, cfg.EFFORT_BILAN), limites,
+  });
   const idees = creerIdeesSemaine({ ia, store, marketing: marketing(cfg.MODELE_MARKETING, cfg.EFFORT_MARKETING), limites });
   const veille = creerVeille({
     ia, store, github: cfg.GITHUB_TOKEN ? new GitHubLecture(cfg.GITHUB_TOKEN) : undefined,
@@ -73,7 +77,7 @@ async function main() {
   const adresse = urlPublique(cfg);
   const lienTableau = adresse ? async () => `${adresse}/connexion?jeton=${await creerLien(store)}` : undefined;
   bot = new Bot({
-    api, store, actions, gererDemande, brief, idees, actualiser, lienTableau,
+    api, store, actions, gererDemande, brief, idees, bilan, actualiser, lienTableau,
     proprietaireFixe: cfg.TELEGRAM_PROPRIETAIRE_ID, budgetJourUsd: cfg.BUDGET_JOUR_USD,
   });
 
@@ -119,6 +123,7 @@ async function main() {
     : "GITHUB_TOKEN absente : les connaissances des applis ne se mettent pas à jour toutes seules.");
   const JOURS = ["lundi", "mardi", "mercredi", "jeudi", "vendredi", "samedi", "dimanche"];
   console.log(`Idées de publications le ${JOURS[cfg.JOUR_IDEES - 1]} à ${cfg.HEURE_IDEES} h (agent Marketing : ${cfg.MODELE_MARKETING}).`);
+  console.log(`Bilan de la semaine le ${JOURS[cfg.JOUR_BILAN - 1]} à ${cfg.HEURE_BILAN} h (Directeur : ${cfg.MODELE_DIRECTEUR}).`);
   if (!cfg.BREVO_API_KEY) console.log("BREVO_API_KEY absente : les e-mails validés ne pourront pas partir.");
 
   const planificateur = demarrerPlanificateur(
@@ -135,6 +140,7 @@ async function main() {
         },
       },
       { nom: "brief", heure: cfg.HEURE_BRIEF, executer: async (m) => bot.prevenir(await brief(m)) },
+      { nom: "bilan", heure: cfg.HEURE_BILAN, jours: [cfg.JOUR_BILAN], executer: async (m) => bot.prevenir(await bilan(m)) },
       { nom: "idees", heure: cfg.HEURE_IDEES, jours: [cfg.JOUR_IDEES], executer: async (m) => bot.prevenirTous(await idees(m)) },
     ],
     arret.signal,

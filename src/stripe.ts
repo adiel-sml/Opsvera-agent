@@ -28,6 +28,13 @@ export interface EtatAbonnements {
   resiliations_prevues: number;
 }
 
+/** Abonnements commencés et terminés sur une période. */
+export interface MouvementsAbonnements {
+  compte: string;
+  nouveaux: number;
+  termines: number;
+}
+
 export interface Impaye {
   compte: string;
   numero: string | null;
@@ -142,6 +149,24 @@ export class StripeLecture {
       }
       for (const d of Object.keys(e.revenu_mensuel)) e.revenu_mensuel[d] = euros(e.revenu_mensuel[d]);
       res.push(e);
+    }
+    return res;
+  }
+
+  /** Abonnements créés et abonnements terminés (résiliés) entre deux dates. */
+  async mouvements(debut: Date, fin: Date): Promise<MouvementsAbonnements[]> {
+    const [d, f] = [debut.getTime() / 1000, fin.getTime() / 1000];
+    const dans = (s: number | null | undefined) => !!s && s >= d && s < f;
+    const res: MouvementsAbonnements[] = [];
+    for (const c of this.comptes) {
+      const { objets } = await this.lister(c.cle, "subscriptions", { status: "all" });
+      const m: MouvementsAbonnements = { compte: c.nom, nouveaux: 0, termines: 0 };
+      for (const s of objets) {
+        if (s.status === "incomplete" || s.status === "incomplete_expired") continue;
+        if (dans(s.created)) m.nouveaux++;
+        if (s.status === "canceled" && dans(s.ended_at ?? s.canceled_at)) m.termines++;
+      }
+      res.push(m);
     }
     return res;
   }

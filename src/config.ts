@@ -24,6 +24,9 @@ const Schema = z.object({
   // Idées de publications : jour (1 = lundi … 7 = dimanche) et heure, heure de Paris
   JOUR_IDEES: z.coerce.number().int().min(1).max(7).default(1),
   HEURE_IDEES: z.coerce.number().int().min(0).max(23).default(9),
+  JOUR_BILAN: z.coerce.number().int().min(1).max(7).default(5),
+  HEURE_BILAN: z.coerce.number().int().min(0).max(23).default(17),
+  EFFORT_BILAN: Effort.default("medium"),
 
   // Veille : relit chaque nuit le code des applis sur GitHub (jeton en lecture seule) pour tenir les connaissances à jour
   GITHUB_TOKEN: z.string().optional(),

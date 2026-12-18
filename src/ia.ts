@@ -33,7 +33,7 @@ export class IaClaude implements Ia {
       model: r.modele,
       max_tokens: 16000,
       system: r.system,
-      tools: r.outils,
+      ...(r.outils.length ? { tools: r.outils } : {}),
       messages: r.messages,
       thinking: { type: "adaptive" },
       output_config: { effort: r.effort },
