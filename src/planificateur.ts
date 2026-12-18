@@ -65,7 +65,7 @@ export function tacheNettoyage(store: Store, journal: Pick<Console, "log"> = con
       // Liens et sessions du tableau de bord expirés.
       await store.supprimerParametresExpires("acces:", maintenant.getTime());
       const n = await store.purger(limite);
-      const total = n.taches + n.journal + n.approbations + n.echanges;
+      const total = n.taches + n.journal + n.approbations + n.echanges + n.prospects;
       if (total > 0) {
         journal.log(`Nettoyage : ${total} élément(s) de plus de ${DUREE_CONSERVATION_ANS} ans effacé(s).`);
         await store.journaliser({ agent: "hub", type: "info", contenu: { nettoyage: n } });

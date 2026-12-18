@@ -4,32 +4,57 @@ import type { Approbation, Store } from "./db/store.js";
 export type Action = (contenu: Record<string, unknown>) => Promise<unknown>;
 export type Actions = Record<string, Action>;
 
-/** Envoi d'un e-mail par l'API Brevo (même compte que le site opsvera.fr). */
-export function actionEnvoyerEmail(cfg: {
+export interface ConfigEmail {
   brevoApiKey?: string;
   expediteur: string;
   expediteurNom: string;
   fetch?: typeof fetch;
-}): Action {
-  const f = cfg.fetch ?? fetch;
+}
+
+/** Envoi d'un e-mail par l'API Brevo (même compte que le site opsvera.fr). */
+async function envoyerBrevo(cfg: ConfigEmail, c: Record<string, unknown>, entetes?: (destinataire: string) => Record<string, string>) {
+  if (!cfg.brevoApiKey) throw new Error("Envoi d'e-mails non configuré : ajoute BREVO_API_KEY dans .env");
+  const destinataire = String(c.destinataire ?? "");
+  const sujet = String(c.sujet ?? "");
+  const texte = String(c.texte ?? "");
+  if (!destinataire || !sujet || !texte) throw new Error("E-mail incomplet (destinataire, sujet ou texte manquant)");
+  const r = await (cfg.fetch ?? fetch)("https://api.brevo.com/v3/smtp/email", {
+    method: "POST",
+    headers: { "api-key": cfg.brevoApiKey, "Content-Type": "application/json", accept: "application/json" },
+    body: JSON.stringify({
+      sender: { name: cfg.expediteurNom, email: cfg.expediteur },
+      to: [{ email: destinataire }],
+      subject: sujet,
+      textContent: texte,
+      ...(entetes ? { headers: entetes(destinataire) } : {}),
+    }),
+  });
+  if (!r.ok) throw new Error(`Brevo a refusé l'envoi (HTTP ${r.status}) : ${(await r.text().catch(() => "")).slice(0, 300)}`);
+  return { envoye: true, destinataire, reponse: await r.json().catch(() => null) };
+}
+
+export function actionEnvoyerEmail(cfg: ConfigEmail): Action {
+  return (c) => envoyerBrevo(cfg, c);
+}
+
+/**
+ * Envoi d'un e-mail de prospection : refusé si l'adresse s'est désinscrite entre-temps ; ajoute l'en-tête
+ * de désabonnement en un clic (les messageries affichent alors « Se désabonner »). Le prospect passe à « envoyé ».
+ */
+export function actionEnvoyerProspection(cfg: ConfigEmail & { store: Store; lienDesinscription?: (email: string) => string }): Action {
   return async (c) => {
-    if (!cfg.brevoApiKey) throw new Error("Envoi d'e-mails non configuré : ajoute BREVO_API_KEY dans .env");
+    const lien = cfg.lienDesinscription;
+    if (!lien) throw new Error("Désinscription non configurée (HUB_SECRET et adresse publique du hub) : e-mail non envoyé");
     const destinataire = String(c.destinataire ?? "");
-    const sujet = String(c.sujet ?? "");
-    const texte = String(c.texte ?? "");
-    if (!destinataire || !sujet || !texte) throw new Error("E-mail incomplet (destinataire, sujet ou texte manquant)");
-    const r = await f("https://api.brevo.com/v3/smtp/email", {
-      method: "POST",
-      headers: { "api-key": cfg.brevoApiKey, "Content-Type": "application/json", accept: "application/json" },
-      body: JSON.stringify({
-        sender: { name: cfg.expediteurNom, email: cfg.expediteur },
-        to: [{ email: destinataire }],
-        subject: sujet,
-        textContent: texte,
-      }),
-    });
-    if (!r.ok) throw new Error(`Brevo a refusé l'envoi (HTTP ${r.status}) : ${(await r.text().catch(() => "")).slice(0, 300)}`);
-    return { envoye: true, destinataire, reponse: await r.json().catch(() => null) };
+    if (await cfg.store.estOppose(destinataire)) throw new Error("Cette adresse s'est désinscrite : e-mail non envoyé");
+    const r = await envoyerBrevo(cfg, c, (d) => ({
+      "List-Unsubscribe": `<${lien(d)}>, <mailto:${cfg.expediteur}?subject=STOP>`,
+      "List-Unsubscribe-Post": "List-Unsubscribe=One-Click",
+    }));
+    if (c.siren) {
+      await cfg.store.enregistrerProspect({ siren: String(c.siren), nom: String(c.entreprise ?? c.siren), statut: "envoye" });
+    }
+    return r;
   };
 }
 

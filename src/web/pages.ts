@@ -370,6 +370,27 @@ export function pageNonConnecte(message = "Pour entrer, envoie /tableau au bot T
 ne partagent pas la connexion : touche « Entrer » dans celui où tu veux rester.</p></div></main>`);
 }
 
+/** Désinscription d'un prospect (pages publiques, en vouvoiement). Le bouton évite qu'un antivirus qui ouvre le lien désinscrive à tort. */
+export function pageDesinscription(email: string, signature: string): string {
+  return document("Désinscription", html`<main class="porte"><div class="carte">
+<span class="logo-grand">${brut(LOGO)}</span>
+<span class="eyebrow">Opsvera</span><h1>Ne plus recevoir nos messages</h1>
+<p>Adresse concernée : ${email}</p>
+<form method="post"><input type="hidden" name="e" value="${email}"><input type="hidden" name="s" value="${signature}">
+<button class="btn">Me désinscrire</button></form>
+<p class="discret">Vous ne recevrez plus aucun message de prospection d'Opsvera.</p></div></main>`);
+}
+
+export function pageDesinscrit(ok: boolean): string {
+  return document("Désinscription", html`<main class="porte"><div class="carte">
+<span class="logo-grand">${brut(LOGO)}</span>
+<span class="eyebrow">Opsvera</span><h1>${ok ? "C'est fait" : "Lien invalide"}</h1>
+<p>${ok
+    ? "Votre adresse est désinscrite : vous ne recevrez plus de message de prospection de notre part."
+    : "Ce lien de désinscription n'est pas valide. Répondez simplement « STOP » à notre e-mail, et nous vous retirerons à la main."}</p>
+</div></main>`);
+}
+
 // ---------------------------------------------------------------- Aperçu
 
 export function histogramme(couts: CoutJour[], aujourdhui: string, nbJours = 14): Html {
@@ -480,13 +501,13 @@ ${taches.length ? html`<div class="pile">${taches.map((t) => carteTache(t, maint
 function carteProposition(a: Approbation, maintenant: Date): Html {
   const c = a.contenu as Record<string, string>;
   const res = a.resultat as { erreur?: string } | null;
-  const mail = a.type_action === "envoyer_email";
+  const mail = a.type_action === "envoyer_email" || a.type_action === "envoyer_prospection";
   const attente = a.statut === "en_attente";
   const contenu = mail
     ? html`<div class="mail"><dl><dt>À</dt><dd>${c.destinataire}</dd><dt>Objet</dt><dd>${c.sujet}</dd></dl><div class="corps">${c.texte}</div></div>`
     : html`<pre>${JSON.stringify(a.contenu, null, 2)}</pre>`;
   return html`<article class="fiche${attente ? " urgent" : ""}">
-<h3><span class="num">#${a.id}</span> ${mail ? `E-mail à ${c.destinataire}` : a.type_action}</h3>
+<h3><span class="num">#${a.id}</span> ${a.type_action === "envoyer_prospection" ? `Prospection · ${c.entreprise} (${c.metier}, ${c.commune})` : mail ? `E-mail à ${c.destinataire}` : a.type_action}</h3>
 <div class="pied">${statut(STATUTS_APPRO[a.statut] ?? a.statut, TON[a.statut])}${tag(nomAgent(a.agent))}<span>Proposée ${depuis(a.cree_le, maintenant)}</span>
 ${a.decide_le ? html`<span>· décidée ${depuis(a.decide_le, maintenant)}</span>` : ""}${a.tache_id ? html`<span>· tâche #${a.tache_id}</span>` : ""}</div>
 ${a.motif ? html`<p class="motif">${a.motif}</p>` : ""}

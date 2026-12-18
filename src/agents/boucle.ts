@@ -3,7 +3,7 @@
 import { z } from "zod";
 import { connaissancesActuelles, MARQUE_CONNAISSANCES } from "./connaissances.js";
 import type { NomAgent, Store } from "../db/store.js";
-import { coutUsd, type Effort, type Ia, type MessageParam, type OutilIa, type ResultatOutil } from "../ia.js";
+import { coutUsd, type Effort, type Ia, type MessageParam, type OutilIa, type OutilServeur, type ResultatOutil } from "../ia.js";
 
 export interface ContexteOutil {
   store: Store;
@@ -32,6 +32,8 @@ export interface DefinitionAgent {
   effort: Effort;
   system: string;
   outils: Outil[];
+  /** Outils exécutés chez Anthropic (recherche web…) : leurs résultats arrivent directement dans la réponse. */
+  outilsServeur?: OutilServeur[];
 }
 
 /** Une image jointe à la demande (par exemple une capture d'écran envoyée sur Telegram), en base64. */
@@ -94,6 +96,7 @@ export async function executerAgent(p: {
     ? agent.system.replace(MARQUE_CONNAISSANCES, await connaissancesActuelles(store))
     : agent.system;
   let cout = 0;
+  let conteneur: string | undefined;
 
   await store.journaliser({ tache_id: tacheId, agent: agent.nom, type: "demande", contenu: { entree: p.entree, ...(p.images?.length ? { images: p.images.length } : {}) } });
 
@@ -112,7 +115,10 @@ export async function executerAgent(p: {
 
     const reponse = await ia.appeler({
       modele: agent.modele, effort: agent.effort, system, outils: outilsIa, messages,
+      ...(agent.outilsServeur?.length ? { outilsServeur: agent.outilsServeur } : {}),
+      ...(conteneur ? { conteneur } : {}),
     });
+    conteneur = reponse.container?.id ?? conteneur;
     const c = coutUsd(reponse);
     cout += c;
     await store.journaliser({
@@ -132,6 +138,7 @@ export async function executerAgent(p: {
       case "max_tokens":
         return { texte: (texteDe(reponse.content) + "\n\n(réponse coupée : trop longue)").trim(), statut: "tronque", coutUsd: cout, tours: tour };
       case "pause_turn":
+        // Recherche web longue : on renvoie la réponse telle quelle, le serveur reprend (compte comme un tour).
         continue;
       case "tool_use":
         break;

@@ -7,6 +7,21 @@ import { MemoireStore, PgStore, type Store } from "../src/db/store.js";
 
 function contrat(nom: string, fabrique: () => Promise<Store>) {
   describe(nom, () => {
+    test("prospects et liste d'opposition", async () => {
+      const s = await fabrique();
+      await s.enregistrerProspect({ siren: "111", nom: "Dupont", email: "a@b.fr", statut: "propose", approbation_id: 7, details: { source: "x" } });
+      await s.enregistrerProspect({ siren: "222", nom: "Toits", statut: "sans_email", details: { raison: "rien" } });
+      await s.enregistrerProspect({ siren: "111", nom: "Dupont", statut: "envoye", details: { ouvert: false } });
+      const p = (await s.listerProspects()).find((x) => x.siren === "111")!;
+      assert.deepEqual([p.statut, p.email, p.approbation_id, p.details], ["envoye", "a@b.fr", 7, { source: "x", ouvert: false }]);
+      assert.deepEqual([...(await s.sirensConnus(["111", "333", "222"]))].sort(), ["111", "222"]);
+      assert.deepEqual([...(await s.sirensConnus([]))], []);
+      await s.ajouterOpposition(" A@B.fr ");
+      await s.ajouterOpposition("a@b.fr");
+      assert.equal(await s.estOppose("a@B.FR"), true);
+      assert.equal(await s.estOppose("c@d.fr"), false);
+    });
+
     test("tâches : création, mise à jour, filtre", async () => {
       const s = await fabrique();
       const t = await s.creerTache({ titre: "A", agent: "finance" });
@@ -102,8 +117,8 @@ function contrat(nom: string, fabrique: () => Promise<Store>) {
       await s.ajouterEchange("adiel", "bonjour");
       await s.enregistrerConnaissance("Clients", "note");
 
-      assert.deepEqual(await s.purger(new Date(Date.now() - 86_400_000)), { taches: 0, journal: 0, approbations: 0, echanges: 0 });
-      assert.deepEqual(await s.purger(new Date(Date.now() + 86_400_000)), { taches: 1, journal: 1, approbations: 1, echanges: 1 });
+      assert.deepEqual(await s.purger(new Date(Date.now() - 86_400_000)), { taches: 0, journal: 0, approbations: 0, echanges: 0, prospects: 0 });
+      assert.deepEqual(await s.purger(new Date(Date.now() + 86_400_000)), { taches: 1, journal: 1, approbations: 1, echanges: 1, prospects: 0 });
       assert.deepEqual(await s.listerTaches(), []);
       const restantes = await s.listerApprobations("en_attente");
       assert.equal(restantes.length, 1);
@@ -125,7 +140,7 @@ if (url) {
     await s.initialiser(); // le schéma peut être rejoué
     const c = new pg.Client(url);
     await c.connect();
-    await c.query("TRUNCATE taches, journal, approbations, echanges, parametres, connaissances RESTART IDENTITY CASCADE");
+    await c.query("TRUNCATE taches, journal, approbations, echanges, parametres, connaissances, prospects, opposition RESTART IDENTITY CASCADE");
     await c.end();
     ouverts.push(s);
     return s;

@@ -70,6 +70,9 @@ export async function activiteSemaine(store: Store, p: ReturnType<typeof periode
   const enCours = messages.filter((t) => ["a_faire", "en_cours", "en_attente_validation"].includes(t.statut)).length;
   const reponses = approbations.filter((a) => a.type_action === "envoyer_email" && a.statut === "executee" && a.decide_le && dans(a.decide_le, p.debut, p.fin)).length;
   const aValider = approbations.filter((a) => a.statut === "en_attente").length;
+  const prospection = approbations.filter((a) => a.type_action === "envoyer_prospection");
+  const prospectionEnvoyes = prospection.filter((a) => a.statut === "executee" && a.decide_le && dans(a.decide_le, p.debut, p.fin)).length;
+  const prospectionPrepares = prospection.filter((a) => dans(a.cree_le, p.debut, p.fin)).length;
 
   const autres = taches.filter((t) => t.source !== "formulaire" && t.source !== SOURCE_MARKETING && t.source !== SOURCE_FACECAM);
   const terminees = autres.filter((t) => t.statut === "terminee" && dans(t.maj_le, p.debut, p.fin));
@@ -99,6 +102,9 @@ export async function activiteSemaine(store: Store, p: ReturnType<typeof periode
   const sections = {
     site: `- ${recus} message${s(recus)} reçu${s(recus)} · ${reponses} réponse${s(reponses)} envoyée${s(reponses)}`
       + (enCours ? ` · ${enCours} encore à traiter` : "")
+      + (prospectionPrepares || prospectionEnvoyes
+        ? `\n- Prospection FlashDevis : ${prospectionPrepares} e-mail${s(prospectionPrepares)} préparé${s(prospectionPrepares)} · ${prospectionEnvoyes} envoyé${s(prospectionEnvoyes)}`
+        : "")
       + (aValider ? `\n- ${aValider} proposition${s(aValider)} attend${aValider > 1 ? "ent" : ""} ta validation (/attente)` : ""),
     taches: `- ${terminees.length} terminée${s(terminees.length)} · ${creees} nouvelle${s(creees)} · ${ouvertes.length} encore ouverte${s(ouvertes.length)}`,
     publications: `- ${proposees} idée${s(proposees)} proposée${s(proposees)} · ${publiees} publiée${s(publiees)} · ${ecartees} écartée${s(ecartees)}`

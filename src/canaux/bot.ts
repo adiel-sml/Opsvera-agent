@@ -15,6 +15,7 @@ Commandes :
 /brief : le brief du matin, tout de suite
 /scripts : les scripts facecam Ça Joue du jour, tout de suite
 /commentaire suivi d'un commentaire (ou une capture d'écran) : une réponse vidéo à tourner
+/prospection : chercher tout de suite des artisans à contacter pour FlashDevis
 /idees : des idées de publications, tout de suite
 /bilan : le bilan de la semaine, tout de suite
 /tableau : un lien pour ouvrir le tableau de bord
@@ -34,6 +35,8 @@ export interface DependancesBot {
   idees?: () => Promise<string[]>;
   /** Prépare les scripts facecam du jour : un message par script. */
   scripts?: () => Promise<string[]>;
+  /** Lance la prospection FlashDevis : les e-mails arrivent en validations, puis un résumé. */
+  prospection?: () => Promise<string>;
   /** Propose la réponse à un commentaire (texte ou capture d'écran) : un message par réponse. */
   commentaire?: (d: DemandeCommentaire) => Promise<string[]>;
   /** Prépare le bilan de la semaine (chiffres + priorités du Directeur). */
@@ -49,6 +52,10 @@ export interface DependancesBot {
 export function formaterApprobation(a: Approbation): string {
   const c = a.contenu as Record<string, string>;
   const entete = `Validation n°${a.id} · proposée par ${a.agent}\nMotif : ${a.motif || "(non précisé)"}`;
+  if (a.type_action === "envoyer_prospection") {
+    return `Validation n°${a.id} · prospection FlashDevis\n${c.entreprise} · ${c.metier} · ${c.commune} · créée le ${c.creee_le}\n`
+      + `Adresse trouvée sur : ${c.source}\nPourquoi : ${a.motif || "(non précisé)"}\n\nÀ : ${c.destinataire}\nSujet : ${c.sujet}\n\n${c.texte}`;
+  }
   if (a.type_action === "envoyer_email") {
     return `${entete}\n\nE-mail à envoyer\nÀ : ${c.destinataire}\nSujet : ${c.sujet}\n\n${c.texte}`;
   }
@@ -137,6 +144,16 @@ export class Bot {
       }
       await this.d.api.ecrit(m.chat.id);
       await this.d.api.envoyer(m.chat.id, await this.d.brief());
+      return;
+    }
+    if (texte.startsWith("/prospection")) {
+      if (!this.d.prospection) {
+        await this.d.api.envoyer(m.chat.id, "La prospection n'est pas encore en service.");
+        return;
+      }
+      await this.d.api.envoyer(m.chat.id, "🔎 Je cherche des artisans à contacter, ça prend quelques minutes…");
+      await this.d.api.ecrit(m.chat.id);
+      await this.d.api.envoyer(m.chat.id, await this.d.prospection());
       return;
     }
     if (texte.startsWith("/bilan")) {

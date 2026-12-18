@@ -55,6 +55,18 @@ Le plan complet (agents, règles, étapes) est dans [docs/plan.md](docs/plan.md)
 - l'agent choisit : réponse vidéo de 15 à 30 secondes à tourner (texte, plans, réponse écrite), simple réponse écrite,
   ou ne pas répondre (trolls, sujets glissants). Mêmes règles de contenu que les scripts ; rien n'est publié.
 
+**Prospection FlashDevis :**
+- les jours ouvrés à 10 h, l'agent tire de la base publique Sirene (INSEE) des artisans du bâtiment créés il y a 3 semaines
+  à 4 mois (plomberie, électricité, maçonnerie…), seulement ceux dont les données sont publiques ;
+- il cherche sur le web une adresse e-mail professionnelle publiée par l'entreprise elle-même ; l'adresse est vérifiée
+  sur la page source, sinon l'entreprise est écartée (jamais d'adresse devinée) ;
+- il prépare un e-mail personnalisé (vouvoiement, 60 à 170 mots, aucun lien hors Opsvera / FlashDevis), qui arrive sur
+  Telegram avec « Valider » / « Refuser ». Rien ne part sans validation ;
+- chaque e-mail se termine par la signature, l'origine des données et un lien de désinscription signé (plus l'en-tête
+  de désabonnement en un clic) ; une adresse désinscrite n'est plus jamais contactée, une entreprise n'est contactée
+  qu'une fois ;
+- la commande `/prospection` lance une recherche tout de suite. Réglages : `NB_PROSPECTS`, `PROSPECTION_DEPARTEMENTS`.
+
 **Bilan du vendredi :**
 - chaque vendredi à 17 h, le bilan des 7 derniers jours : argent encaissé et abonnements (Stripe), messages du site et
   réponses envoyées, tâches, idées de publications, dépense IA, comparés à la semaine d'avant ;
@@ -162,6 +174,7 @@ cd opsvera-agent && git pull && docker compose up -d --build
 | `/idees` | Des idées de publications, tout de suite |
 | `/scripts` | Les scripts facecam Ça Joue du jour, tout de suite |
 | `/commentaire …` | La réponse à un commentaire (ou envoyer une capture d'écran) |
+| `/prospection` | Chercher tout de suite des artisans à contacter pour FlashDevis |
 | `/bilan` | Le bilan de la semaine, tout de suite |
 | `/actualiser` | Relire le code des applis pour mettre à jour ce que savent les agents |
 | `/tableau` | Lien vers le tableau de bord web (10 minutes, une seule fois) |

@@ -7,9 +7,11 @@ import { createServer, type IncomingMessage, type Server, type ServerResponse } 
 import { z } from "zod";
 import type { Store } from "../db/store.js";
 import type { Contact } from "../hub.js";
+import { CHEMIN_DESINSCRIPTION, signatureValide } from "../web/desinscription.js";
 import { COOKIE_EFFACE, cookieSession, fermerSession, lireCookie, NOM_COOKIE, sessionValide, utiliserLien } from "../web/acces.js";
 import {
-  CHEMIN_POLICE, pageApercu, pageConnaissances, pageConnecte, pageConnexion, pageJournal, pageNonConnecte, pagePropositions, pageTaches,
+  CHEMIN_POLICE, pageApercu, pageConnaissances, pageConnecte, pageConnexion, pageDesinscription, pageDesinscrit, pageJournal,
+  pageNonConnecte, pagePropositions, pageTaches,
 } from "../web/pages.js";
 
 const TAILLE_MAX = 20_000;
@@ -70,6 +72,8 @@ export function creerServeurHttp(p: {
   recevoirContact: (c: Contact) => Promise<void>;
   /** Tableau de bord (lecture seule), ouvert par un lien envoyé par le bot. */
   tableau?: { store: Store; budgetJourUsd: number };
+  /** Désinscription des e-mails de prospection (liens signés avec HUB_SECRET). */
+  desinscription?: { store: Store; secret: string };
   journal?: Pick<Console, "error">;
 }): Server {
   const journal = p.journal ?? console;
@@ -80,6 +84,7 @@ export function creerServeurHttp(p: {
       if (p.tableau && (chemin === "/connexion" || chemin === "/deconnexion" || chemin === "/tableau" || chemin.startsWith("/tableau/"))) {
         return await servirTableau(req, res, p.tableau, chemin);
       }
+      if (p.desinscription && chemin === CHEMIN_DESINSCRIPTION) return await servirDesinscription(req, res, p.desinscription);
       if (chemin !== "/entrees/contact") return repondre(res, 404, { erreur: "introuvable" });
       if (req.method !== "POST") return repondre(res, 405, { erreur: "méthode non permise" });
       if (!p.secret) return repondre(res, 503, { erreur: "entrée fermée" });
@@ -107,6 +112,29 @@ export function creerServeurHttp(p: {
       if (!res.headersSent) repondre(res, 500, { erreur: "erreur interne" });
     }
   });
+}
+
+/**
+ * GET : la page avec le bouton « Me désinscrire ». POST : le bouton, ou le désabonnement en un clic des messageries
+ * (RFC 8058, adresse et signature dans l'URL).
+ */
+async function servirDesinscription(req: IncomingMessage, res: ServerResponse, d: { store: Store; secret: string }) {
+  const url = new URL(req.url ?? "/", "http://hub");
+  let e = url.searchParams.get("e") ?? "";
+  let s = url.searchParams.get("s") ?? "";
+  if (req.method === "POST") {
+    const corps = new URLSearchParams((await lireCorps(req)) ?? "");
+    e = corps.get("e") ?? e;
+    s = corps.get("s") ?? s;
+  } else if (req.method !== "GET") {
+    return envoyerPage(res, 405, pageDesinscrit(false));
+  }
+  e = e.trim().toLowerCase();
+  if (!e || e.length > 254 || !signatureValide(e, s, d.secret)) return envoyerPage(res, 400, pageDesinscrit(false));
+  if (req.method === "GET") return envoyerPage(res, 200, pageDesinscription(e, s));
+  await d.store.ajouterOpposition(e);
+  await d.store.journaliser({ agent: "hub", type: "info", contenu: { desinscription: e } });
+  return envoyerPage(res, 200, pageDesinscrit(true));
 }
 
 let police: Promise<Buffer | null> | undefined;
